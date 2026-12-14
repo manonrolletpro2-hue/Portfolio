@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#fbf8f6">
+<meta name="theme-color" content="#16121a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Coach salle">
@@ -13,12 +13,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;
+:root{color-scheme:dark;
 --bg:light-dark(#fbf8f6,#16121a);--card:light-dark(#fff,#201a26);--ink:light-dark(#1e1724,#f4eef5);--mut:light-dark(#6d6272,#b3a8b8);
 --line:light-dark(#ece5ea,#352c3b);--soft:light-dark(#f6eff3,#2a2230);--eq:light-dark(#b9aebd,#75697b);--on:light-dark(#fff,#1b1420);
 --bas:light-dark(#b0336a,#ee7aa8);--haut:light-dark(#4a5bd0,#93a0f5);--abdos:light-dark(#b4610a,#f0a04a);--cardio:light-dark(#0f7f72,#45cbb9);--libre:var(--mut);
 --pri:var(--bas);--bad:light-dark(#c0392b,#ff8a7a)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-theme]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:92px}
 h1,h2,h3,p{margin:0}
@@ -176,6 +176,7 @@ ol.how{margin:0;padding-inline-start:20px}ol.how li{margin:6px 0}
 .hb{display:grid;grid-template-columns:118px minmax(0,1fr) 26px;gap:8px;align-items:center;font-size:14px}
 .hb i{display:block;height:10px;border-radius:9px}.hb b{text-align:end}
 details.card>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}details.card[open]>summary{margin-bottom:12px}
+.feel{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.feel .chip{padding:4px 2px;font-size:13px;line-height:1.15;min-height:46px;border-radius:12px}.feel .chip.on[data-a=pain]{background:var(--bad);border-color:var(--bad);color:var(--on)}
 .next{margin-top:4px;font-size:15px}.next b{display:inline}
 ul.src{margin:6px 0 0;padding-inline-start:18px}ul.src li{margin:6px 0;font-size:15px}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0;font-size:15px}
@@ -295,7 +296,7 @@ function bodyMap(id,cls=''){
  return `<svg class="body ${cls}" viewBox="0 0 200 196" style="--c:var(--${esc(ex(id).cat||'bas')})" role="img" aria-label="Zones travaillées : ${esc(zoneTxt(id))}">${front}${back}<text x="50" y="194" text-anchor="middle" font-size="11" fill="var(--mut)">Avant</text><text x="150" y="194" text-anchor="middle" font-size="11" fill="var(--mut)">Arrière</text></svg>`;
 }
 const zoneTxt=id=>{const z=zones(id);return z.p.map(k=>ZN[k]).join(', ')+(z.s.length?' · aussi : '+z.s.map(k=>ZN[k]).join(', '):'')};
-const FEEL={easy:'Trop facile',ok:'Parfait',hard:'Difficile',pain:'Gêne / douleur'};
+const FEEL={easy:'Trop facile',light:'Facile',ok:'Parfait',hard:'Difficile',pain:'Gêne'};
 const ORDER={0:[],1:['A'],2:['A','C'],3:['A','B','C'],4:['A','B','C','D'],5:['A','B','D','C','D'],6:['A','B','D','C','D','A'],7:['A','B','D','C','D','A','D']};
 const DN=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'],DL=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
 const MN=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
@@ -405,6 +406,7 @@ const plans=()=>S.cfg.plans||DEF;
 const planInfo=k=>plans()[k]||{n:'Séance libre',cat:'libre',goal:'',x:[]};
 const badge=(k,cls='')=>`<span class="pl ${cls}" style="--c:var(--${esc(planInfo(k).cat)})">${esc(k)}</span>`;
 const target=()=>Math.max(1,S.cfg.days.length);
+const tgOf=(id,k)=>planInfo(k).x.find(x=>x.e===id)||Object.values(plans()).flatMap(p=>p.x).find(x=>x.e===id)||null;
 const tgt=(id,t)=>{if(!t)return 'Libre';const e=ex(id),rg=t.lo+(t.hi!==t.lo?'–'+t.hi:'');return e.t==='c'?rg+' min':t.s+' × '+rg+(e.t==='t'?' s':' rép.')};
 function est(k){return Math.round(planInfo(k).x.reduce((a,t)=>{const e=ex(t.e);return a+(e.t==='c'?(t.lo+t.hi)/2*60:t.s*((e.uni?80:40)+t.r)+60)},0)/60/5)*5}
 
@@ -506,7 +508,7 @@ function exCard(en,i){
  ${open?`<div class="ex-b">${a.txt?`<div class="tip">${a.txt}</div>`:''}
  <div class="sets">${en.sets.map((s,j)=>`<div class="set ${s.done?'ok':''}" style="--n:${f.length}" data-j="${j}"><span>Série ${j+1}</span>${f.map(([k,l])=>`<input inputmode="${k==='lvl'?'text':'decimal'}" aria-label="${l}, série ${j+1}" placeholder="${ph(k)}" data-k="${k}" value="${esc(s[k]??'')}">`).join('')}<button class="chk" data-act="check" aria-label="Valider la série ${j+1}">✓</button></div>`).join('')}</div>
  <div class="row between"><span class="step"><button data-act="rest" data-a="-15" aria-label="Moins de repos">−</button>Repos ${en.rest} s<button data-act="rest" data-a="15" aria-label="Plus de repos">+</button></span><span class="row"><button class="lnk" data-act="addSet">+ série</button>${en.sets.length>1?'<button class="lnk" data-act="rmSet">− série</button>':''}</span></div>
- <div><div class="chips" role="group" aria-label="Ressenti">${Object.entries(FEEL).map(([k,l])=>`<button class="chip ${en.feel===k?'on':''}" data-act="feel" data-a="${k}" aria-pressed="${en.feel===k}">${l}</button>`).join('')}</div></div>
+ <div class="feel" role="group" aria-label="Ressenti">${Object.entries(FEEL).map(([k,l])=>`<button class="chip ${en.feel===k?'on':''}" data-act="feel" data-a="${k}" aria-pressed="${en.feel===k}">${l}</button>`).join('')}</div>
  <input data-note placeholder="Commentaire (réglage, sensation)" value="${esc(en.note)}" aria-label="Commentaire sur l’exercice">
  <div class="row"><button class="lnk" data-act="info" data-a="${esc(en.ex)}">Consignes</button><button class="lnk" data-act="swapEx">Remplacer</button><button class="lnk bad" data-act="rmEx">Retirer</button></div></div>`:''}</div>`;
 }
@@ -576,7 +578,7 @@ function review(log,fresh){
  <div class="big"><div><b>${sets}</b><span>séries</span></div><div><b>${hm(num(log.dur)||0)}</b><span>durée</span></div><div><b>${ups}</b><span>en progrès</span></div></div>
  ${log.note?`<div class="tip">« ${esc(log.note)} »</div>`:''}
  <h3>Prochaine fois</h3>
- <div class="list">${E.map(en=>{const e=ex(en.ex),a=advice(en.ex,P.x.find(x=>x.e===en.ex)||null);return `<div class="item" style="display:block;--c:var(--${esc(e.cat)})"><b>${esc(e.n)}</b><span class="note">${setsTxt(e,en.sets||[])}${en.feel?' · '+FEEL[en.feel]:''}${en.note?' · « '+esc(en.note)+' »':''}</span>${a.tip?`<div class="next">→ ${a.tip}</div>`:''}</div>`}).join('')}</div>
+ <div class="list">${E.map(en=>{const e=ex(en.ex),a=advice(en.ex,tgOf(en.ex,log.plan));return `<div class="item" style="display:block;--c:var(--${esc(e.cat)})"><b>${esc(e.n)}</b><span class="note">${setsTxt(e,en.sets||[])}${en.feel?' · '+FEEL[en.feel]:''}${en.note?' · « '+esc(en.note)+' »':''}</span>${a.tip?`<div class="next">→ ${a.tip}</div>`:''}</div>`}).join('')}</div>
  <div class="row"><button class="btn" data-act="copyReview" data-a="${esc(log.id)}">Copier pour Claude</button>${fresh?'<button class="btn ghost" data-act="closeGo" data-a="accueil">Terminé</button>':''}</div>
  <div class="cp-msg note"></div>`);
 }
@@ -748,10 +750,25 @@ const cur=()=>VIEWS[location.hash.slice(1)]?location.hash.slice(1):'accueil';
 function route(){const v=cur();for(const k in VIEWS)$('#v-'+k).hidden=k!==v;document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));VIEWS[v]()}
 function go(v){if(cur()===v){route();scrollTo(0,0)}else location.hash=v}
 function refresh(){const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;if(cur()==='suivi'&&draft)return;VIEWS[cur()]()}
-addEventListener('hashchange',()=>{route();scrollTo(0,0)});
+addEventListener('hashchange',()=>{if(!importFromHash()){route();scrollTo(0,0)}});
 
 const entryOf=b=>{const c=b.closest('.ex');return c?draft.entries[+c.dataset.i]:null};
+let pendImp=null;
+function importFromHash(){
+ const h=location.hash;if(!h.startsWith('#ajout='))return false;
+ let o=null;try{const b=atob(h.slice(7).replace(/-/g,'+').replace(/_/g,'/'));o=JSON.parse(new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0))))}catch{}
+ try{history.replaceState(null,'',location.pathname+location.search+'#accueil')}catch{}
+ route();
+ const str=v=>v==null?'':String(v);
+ const logs=(o&&Array.isArray(o.logs)?o.logs:[]).filter(l=>l&&typeof l.id==='string'&&/^\d{4}-\d\d-\d\d$/.test(l.date)&&Array.isArray(l.entries)).map(l=>({id:l.id.slice(0,40),date:l.date,plan:str(l.plan||'L').slice(0,2),dur:num(l.dur),note:str(l.note),ts:Date.now(),
+  entries:l.entries.filter(e=>e&&typeof e.ex==='string'&&Array.isArray(e.sets)).map(e=>({ex:e.ex,rest:num(e.rest)??60,note:str(e.note),feel:FEEL[e.feel]?e.feel:'',sets:e.sets.map(x=>{const r={done:true};for(const k of['kg','r','s','min','lvl'])if(x&&x[k]!=null)r[k]=str(x[k]);return r})}))}));
+ if(!logs.length){openDlg('<h2>Lien invalide</h2><button class="btn" data-act="close">Fermer</button>');return true}
+ pendImp=logs;
+ openDlg(`<h2>Ajouter ${logs.length>1?logs.length+' séances':'cette séance'} ?</h2>${logs.map(l=>`<p><b>${fr(l.date)}</b>${l.dur?' · '+hm(l.dur):''}</p><div class="list">${l.entries.map(en=>`<div class="item"><span class="grow"><b>${esc(ex(en.ex).n)}</b><span class="note">${setsTxt(ex(en.ex),en.sets)}</span></span></div>`).join('')}</div>`).join('')}${logs.some(l=>S.logs.some(x=>x.id===l.id))?'<p class="note">Déjà ajoutée : elle sera remplacée.</p>':''}<div class="row"><button class="btn" data-act="importHash">Ajouter</button><button class="btn ghost" data-act="close">Annuler</button></div>`);
+ return true;
+}
 const ACT={
+ importHash:async()=>{const ls=pendImp||[];pendImp=null;for(const l of ls)await put('logs',l);closeDlg();go('accueil');const l=ls[ls.length-1];if(l)review(l,false)},
  go:d=>go(d.a),
  start:d=>{startDraft(d.a,d.b||today());go('suivi')},
  startSel:d=>{startDraft($('#c-plan').value,d.a);go('suivi')},
@@ -809,7 +826,7 @@ const ACT={
  catchUp:async d=>{const p=planFor(d.a),to=nextFree(today());await setSched(d.a,'off');await setSched(to,p);vHome()},
  skip:async d=>{await setSched(d.a,'off');vHome()},
  editLog:d=>{const l=S.logs.find(x=>x.id===d.a);if(!l)return;draft={id:l.id,date:l.date,plan:l.plan,start:Date.now(),open:0,note:l.note||'',dur:String(l.dur??''),edit:true,
-  entries:(l.entries||[]).map(e=>{const t=planInfo(l.plan).x.find(x=>x.e===e.ex);return{ex:e.ex,tg:t?{s:t.s,lo:t.lo,hi:t.hi,r:t.r}:null,rest:e.rest??60,note:e.note||'',feel:e.feel||'',sets:e.sets.map(s=>({...s,done:true}))}})};saveDraft();go('suivi')},
+  entries:(l.entries||[]).map(e=>{const t=tgOf(e.ex,l.plan);return{ex:e.ex,tg:t?{s:t.s,lo:t.lo,hi:t.hi,r:t.r}:null,rest:e.rest??60,note:e.note||'',feel:e.feel||'',sets:e.sets.map(s=>({...s,done:true}))}})};saveDraft();go('suivi')},
  delLog:async(d,b)=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirmer la suppression';return}await del('logs',d.a);vCal()},
  bodyK:d=>{bodyK=d.a;vProg()},
  bilanNav:d=>{const x=pd(bilanM+'-01');x.setMonth(x.getMonth()+ +d.a);bilanM=x.getFullYear()+'-'+pad(x.getMonth()+1);vProg()},
@@ -854,7 +871,7 @@ document.addEventListener('submit',async ev=>{
 
 if(!S.cfg.start){S.cfg.start=today();lsSet('gym.cfg',S.cfg)}
 say(window.claude?'Données enregistrées sur cet appareil.':'Données enregistrées sur cet appareil. Copie une sauvegarde de temps en temps (Profil).');
-route();
+route();importFromHash();
 
 /* =====================================================================
    7. SAUVEGARDE DANS LE COMPTE (espace privé, synchronisé entre appareils)
