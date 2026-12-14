@@ -757,7 +757,7 @@ let pendImp=null;
 function importFromHash(){
  const h=location.hash;if(!h.startsWith('#ajout='))return false;
  let o=null;try{const b=atob(h.slice(7).replace(/-/g,'+').replace(/_/g,'/'));o=JSON.parse(new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0))))}catch{}
- try{history.replaceState(null,'',location.pathname+location.search+'#accueil')}catch{}
+ try{location.replace('#accueil')}catch{}
  route();
  const str=v=>v==null?'':String(v);
  const logs=(o&&Array.isArray(o.logs)?o.logs:[]).filter(l=>l&&typeof l.id==='string'&&/^\d{4}-\d\d-\d\d$/.test(l.date)&&Array.isArray(l.entries)).map(l=>({id:l.id.slice(0,40),date:l.date,plan:str(l.plan||'L').slice(0,2),dur:num(l.dur),note:str(l.note),ts:Date.now(),
@@ -768,7 +768,7 @@ function importFromHash(){
  return true;
 }
 const ACT={
- importHash:async()=>{const ls=pendImp||[];pendImp=null;for(const l of ls)await put('logs',l);closeDlg();go('accueil');const l=ls[ls.length-1];if(l)review(l,false)},
+ importHash:async()=>{const ls=pendImp||[];pendImp=null;for(const l of ls)await put('logs',l);closeDlg();if(cur()!=='accueil'||location.hash!=='#accueil')location.hash='accueil';else route();const l=ls[ls.length-1];if(l)review(l,false)},
  go:d=>go(d.a),
  start:d=>{startDraft(d.a,d.b||today());go('suivi')},
  startSel:d=>{startDraft($('#c-plan').value,d.a);go('suivi')},
