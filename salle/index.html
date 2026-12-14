@@ -83,6 +83,8 @@ label.f{display:grid;gap:4px;font-size:14px;color:var(--mut);font-weight:600}
 .day b{font-size:17px}
 .day .pl{width:28px;height:28px;border-radius:9px;font-size:14px}
 .day .none{height:28px}
+button.day{font:inherit;color:inherit;cursor:pointer}
+.pl.ok{position:relative}.pl.ok:after{content:'✓';position:absolute;right:-7px;top:-7px;width:17px;height:17px;border-radius:50%;background:var(--cardio);color:#14201c;font-size:11px;line-height:17px;font-weight:900;text-align:center;box-shadow:0 0 0 2px var(--card)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
 .tile b{display:block;font-size:28px;font-weight:800;line-height:1.1}
@@ -564,12 +566,13 @@ let wl=null;
 async function wake(on){try{if(on&&!wl&&navigator.wakeLock&&document.visibilityState==='visible'){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}else if(!on&&wl){const w=wl;wl=null;await w.release()}}catch{wl=null}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&draft&&!draft.edit&&cur()==='suivi')wake(true)});
 
-/* Séance du 14/12/2026 donnée dans la discussion : ajoutée une seule fois,
-   uniquement sur manonrollet.online en mode local (jamais avec une clé de sauvegarde). */
-(()=>{try{if(window.claude||localStorage.getItem('gym.key')!=null||localStorage.getItem('gym.s20261214')||!/(^|\.)manonrollet\.online$/.test(location.hostname))return;localStorage.setItem('gym.s20261214','1')}catch{return}
- if(S.logs.some(l=>l.id==='s20261214'))return;
- const W=(e,kg,rest)=>({ex:e,rest,note:'',feel:'',sets:[0,1,2].map(()=>({kg,r:'8'}))});
- S.logs.push({id:'s20261214',date:'2026-12-14',plan:'L',dur:60,note:'',entries:[W('leg_press','35.4',90),W('ab_machine','25.3',60),W('ab_crunch','16.3',60),W('leg_curl','24',75),W('rotary','14',45),{ex:'treadmill',rest:0,note:'',feel:'',sets:[{min:'5',lvl:'3'}]}]});
+/* Séance du 14/12/2026 donnée dans la discussion : cochée comme la séance A prévue ce jour-là.
+   Ajoutée une seule fois, uniquement sur manonrollet.online en mode local (jamais avec une clé de sauvegarde). */
+(()=>{try{if(window.claude||localStorage.getItem('gym.key')!=null||!/(^|\.)manonrollet\.online$/.test(location.hostname))return}catch{return}
+ const l=S.logs.find(x=>x.id==='s20261214'),W=(e,kg,rest)=>({ex:e,rest,note:'',feel:'',sets:[0,1,2].map(()=>({kg,r:'8'}))});
+ let seen=true;try{seen=!!localStorage.getItem('gym.s20261214');if(!localStorage.getItem('gym.s20261214a')&&l&&l.plan==='L'&&!l.ts){l.plan='A';lsSet('gym.logs',S.logs)}localStorage.setItem('gym.s20261214','1');localStorage.setItem('gym.s20261214a','1')}catch{return}
+ if(l||seen)return;
+ S.logs.push({id:'s20261214',date:'2026-12-14',plan:'A',dur:60,note:'',entries:[W('leg_press','35.4',90),W('ab_machine','25.3',60),W('ab_crunch','16.3',60),W('leg_curl','24',75),W('rotary','14',45),{ex:'treadmill',rest:0,note:'',feel:'',sets:[{min:'5',lvl:'3'}]}]});
  lsSet('gym.logs',S.logs);
 })();
 
@@ -587,26 +590,58 @@ function vHome(){
  else if(nx){const isT=nx.ds===t,p=planInfo(nx.plan);hero=heroCard(nx.plan,isT?'Prochaine séance · aujourd’hui':'Prochaine séance · '+fr(nx.ds),`≈ ${est(nx.plan)} min · ${p.x.length} exercices`,
   isT?`<button class="btn" data-act="start" data-a="${nx.plan}">Commencer</button><button class="btn ghost" data-act="go" data-a="seances">Voir le détail</button>`:`<button class="btn" data-act="moveToday" data-a="${nx.ds}">La faire aujourd’hui</button><button class="btn ghost" data-act="go" data-a="seances">Voir le détail</button>`)}
  else hero=`<div class="card"><h2>Aucune séance programmée</h2><p class="note">Choisis tes jours de salle dans ton profil.</p><button class="btn" data-act="go" data-a="profil">Choisir mes jours</button></div>`;
+ const pm=(()=>{const x=new Date();x.setDate(1);x.setMonth(x.getMonth()-1);return x.getFullYear()+'-'+pad(x.getMonth()+1)})(),autoB=new Date().getDate()<=10&&S.logs.some(l=>l.date.startsWith(pm))&&lsGet('gym.bilanVu','')!==pm;
  $('#v-accueil').innerHTML=`<h1>Bonjour${S.cfg.name?' '+esc(S.cfg.name):''}</h1>
  ${hero}
+ ${autoB?bilan(pm,true):''}
  ${miss&&!draft?`<div class="card"><div class="row between"><div><b>Séance ${esc(planFor(miss))} de ${DL[pd(miss).getDay()]} manquée</b></div><div class="row"><button class="btn sm" data-act="catchUp" data-a="${miss}">La reprogrammer</button><button class="lnk" data-act="skip" data-a="${miss}">Ignorer</button></div></div></div>`:''}
- <div class="week">${Array.from({length:7},(_,i)=>{const ds=addDays(ymd(mon),i),s=status(ds);return `<div class="day ${ds===t?'today':''}"><small>${DN[pd(ds).getDay()]}</small><b>${pd(ds).getDate()}</b>${s.st==='done'?badge(s.logs[0].plan):s.st?badge(s.plan,s.st==='missed'?'miss':'plan'):'<span class="none"></span>'}</div>`}).join('')}</div>
+ <div class="week">${Array.from({length:7},(_,i)=>{const ds=addDays(ymd(mon),i),s=status(ds);const tg=s.st==='done'?'button':'div';return `<${tg} class="day ${ds===t?'today':''}"${s.st==='done'?` data-act="dayInfo" data-a="${ds}" aria-label="Séance faite le ${fr(ds)} : voir le détail"`:''}><small>${DN[pd(ds).getDay()]}</small><b>${pd(ds).getDate()}</b>${s.st==='done'?badge(s.logs[0].plan,'ok'):s.st?badge(s.plan,s.st==='missed'?'miss':'plan'):'<span class="none"></span>'}</${tg}>`}).join('')}</div>
  <div class="tiles"><div class="tile"><b>${wk}/${target()}</b><span>séances cette semaine</span></div><div class="tile"><b>${mo}</b><span>séances en ${MN[new Date().getMonth()]}</span></div><div class="tile"><b>${hm(tot)}</b><span>passées à la salle</span></div><div class="tile"><b>${st}</b><span>semaine${st>1?'s':''} d’affilée à l’objectif</span></div></div>
  <div class="cols eq"><div>${lastCard()}</div><div>${bilan(t.slice(0,7))}</div></div>`;
 }
 
-function bilan(ym){
- const[y,m]=ym.split('-').map(Number),ls=S.logs.filter(l=>l.date.startsWith(ym)),t=today(),nd=new Date(y,m,0).getDate();
- let planned=0;for(let d=1;d<=nd;d++){const ds=ym+'-'+pad(d);if(ds>t)break;if(logsOn(ds).length||planFor(ds))planned++}
- const dur=ls.reduce((a,l)=>a+(num(l.dur)||0),0),first=ym+'-01',ups=[];
+function bilanData(ym){
+ const[y,m]=ym.split('-').map(Number),t=today(),nd=new Date(y,m,0).getDate(),first=ym+'-01',ls=S.logs.filter(l=>l.date.startsWith(ym)).sort((a,b)=>a.date<b.date?-1:1);
+ const st=[S.cfg.start||t,...S.logs.map(l=>l.date)].sort()[0];
+ let planned=0,wk=0,wkHit=0;for(let d=1;d<=nd;d++){const ds=ym+'-'+pad(d);if(ds>t)break;if(logsOn(ds).length||planFor(ds))planned++;if(pd(ds).getDay()===1&&addDays(ds,6)>=st){const hit=weekCount(pd(ds))>=target();if(hit||addDays(ds,6)<t){wk++;if(hit)wkHit++}}}
+ const days=new Set(ls.map(l=>l.date)).size,pct=planned?Math.min(100,Math.round(100*days/planned)):0,dur=ls.reduce((a,l)=>a+(num(l.dur)||0),0),mix={},pains=new Set();let cardio=0;
+ for(const l of ls){const k=l.plan||'L';mix[k]=(mix[k]||0)+1;for(const e of l.entries||[]){if(e.feel==='pain')pains.add(ex(e.ex).n);if(ex(e.ex).t==='c')cardio+=(e.sets||[]).reduce((a,x)=>a+(num(x.min)||0),0)}}
+ const ups=[],flat=[];
  for(const id of usedEx()){const e=ex(id);if(e.t!=='w')continue;const h=history(id),inM=h.filter(x=>x.date.startsWith(ym));if(!inM.length)continue;
-  const bf=h.filter(x=>x.date<first),a=metric(e,(bf.length?bf[bf.length-1]:inM[0]).sets),b=metric(e,inM[inM.length-1].sets);if(b>a)ups.push({n:e.n,a,b})}
- const bs=[...S.body].sort((a,b)=>a.date<b.date?-1:1),bd=BODY.map(([k,l,u])=>{const v=bs.filter(b=>num(b[k])!=null),inM=v.filter(b=>b.date.startsWith(ym));if(!inM.length)return null;const bf=v.filter(b=>b.date<first),a=num((bf.length?bf[bf.length-1]:inM[0])[k]),b=num(inM[inM.length-1][k]);return a===b?null:`${l} ${sign(b-a)} ${u}`}).filter(Boolean);
- const pct=planned?Math.min(100,Math.round(100*new Set(ls.map(l=>l.date)).size/planned)):0;
- return `<div class="card"><h3>Bilan de ${MN[m-1]} ${y}</h3>${!ls.length?'<p class="note">Aucune séance ce mois-ci.</p>':`
- <div class="big"><div><b>${ls.length}</b><span>séance${ls.length>1?'s':''}</span></div><div><b>${pct} %</b><span>d’assiduité</span></div><div><b>${hm(dur)}</b><span>d’entraînement</span></div></div>
- <div><b>${ups.length} charge${ups.length>1?'s':''} augmentée${ups.length>1?'s':''}</b>${ups.length?`<div class="list">${ups.slice(0,6).map(u=>`<div class="item"><span class="grow">${esc(u.n)}</span><span class="tag c up">${fmt(u.a)} → ${fmt(u.b)} kg</span></div>`).join('')}</div>`:''}</div>
- ${bd.length?'<p class="note">Mensurations : '+esc(bd.join(' · '))+'</p>':''}`}</div>`;
+  const bf=h.filter(x=>x.date<first),a=metric(e,(bf.length?bf[bf.length-1]:inM[0]).sets),b=metric(e,inM[inM.length-1].sets);
+  if(b>a)ups.push({n:e.n,a,b});else if(inM.length>=3&&inM.every(x=>metric(e,x.sets)===b))flat.push({n:e.n,b,k:inM.length})}
+ ups.sort((p,q)=>(q.b-q.a)/(q.a||1)-(p.b-p.a)/(p.a||1));
+ const bs=[...S.body].sort((a,b)=>a.date<b.date?-1:1),bd=BODY.map(([k,l,u])=>{const v=bs.filter(b=>num(b[k])!=null),inM=v.filter(b=>b.date.startsWith(ym));if(!inM.length)return null;const bf=v.filter(b=>b.date<first),a=num((bf.length?bf[bf.length-1]:inM[0])[k]),b=num(inM[inM.length-1][k]);return a===b?null:{k,l,u,d:b-a}}).filter(Boolean);
+ const tips=[],waist=bd.find(x=>x.k==='waist');
+ if(ls.length&&pct<75)tips.push(`Vise tes ${target()} séances par semaine : cale-les dans l’agenda.`);
+ if(pains.size)tips.push(`Gêne sur ${[...pains].join(', ')} : allège ou prends l’alternative.`);
+ if(flat.length)tips.push(`${flat[0].n} reste à ${fmt(flat[0].b)} kg depuis ${flat[0].k} séances : tente le cran au-dessus sur la 1re série.`);
+ if(ls.length>=4&&!ups.length)tips.push('Monte d’un cran sur au moins une machine par séance.');
+ if(waist&&waist.d<0)tips.push('Tour de taille en baisse : continue comme ça.');
+ if(ls.length&&!bd.length)tips.push('Note ton tour de taille une fois par mois (Progrès) pour suivre le ventre.');
+ if(!tips.length&&ls.length)tips.push(pct>=90?'Très régulière : garde ce rythme et continue à monter tes charges.':'Continue : la régularité fait la différence.');
+ return{y,m,ls,pct,dur,wk,wkHit,mix,cardio,ups,flat,pains,bd,tips,cur:ym===t.slice(0,7)};
+}
+function bilan(ym,auto){
+ const B=bilanData(ym),{y,m,ls}=B;
+ return `<div class="card"><div class="row between"><h3>${auto?'Ton bilan de '+MN[m-1]+' est prêt':'Bilan de '+MN[m-1]+' '+y}</h3>${B.cur?'<span class="tag">en cours</span>':''}</div>${!ls.length?'<p class="note">Aucune séance ce mois-ci.</p>':`
+ <div class="big" style="margin-top:10px"><div><b>${ls.length}</b><span>séance${ls.length>1?'s':''}</span></div><div><b>${B.pct} %</b><span>d’assiduité</span></div><div><b>${hm(B.dur)}</b><span>d’entraînement</span></div>${B.wk?`<div><b>${B.wkHit}/${B.wk}</b><span>semaine${B.wk>1?'s':''} à l’objectif</span></div>`:''}</div>
+ <div class="row" style="margin-top:12px">${Object.entries(B.mix).map(([k,n])=>`<span class="row" style="gap:4px">${badge(k)}<span class="note">× ${n}</span></span>`).join('')}${B.cardio?`<span class="tag">${fmt(B.cardio)} min de cardio</span>`:''}</div>
+ ${B.ups.length?`<div class="blk">Charges en hausse</div><div class="list">${B.ups.slice(0,6).map(u=>`<div class="item"><span class="grow">${esc(u.n)}</span><span class="tag c up">${fmt(u.a)} → ${fmt(u.b)} kg</span></div>`).join('')}</div>`:''}
+ ${B.flat.length?`<div class="blk">À surveiller</div><div class="list">${B.flat.map(u=>`<div class="item"><span class="grow">${esc(u.n)}</span><span class="tag c stag">${fmt(u.b)} kg × ${u.k} séances</span></div>`).join('')}</div>`:''}
+ ${B.bd.length?`<div class="blk">Mensurations</div><p class="note">${B.bd.map(x=>esc(x.l)+' '+sign(x.d)+' '+x.u).join(' · ')}</p>`:''}
+ <div class="blk">${B.cur?'D’ici la fin du mois':'Le mois prochain'}</div><div class="list">${B.tips.map(x=>`<div class="item"><span class="grow">${esc(x)}</span></div>`).join('')}</div>
+ <div class="row" style="margin-top:10px">${auto?`<button class="btn sm" data-act="bilanSeen" data-a="${ym}">C’est noté</button>`:''}<button class="btn ghost sm" data-act="copyBilan" data-a="${ym}">Copier pour Claude</button></div><div class="cp-msg note"></div>`}</div>`;
+}
+function bilanText(ym){
+ const B=bilanData(ym);
+ return [`Bilan de ${MN[B.m-1]} ${B.y}${B.cur?' (en cours)':''} · Mon coach salle`,
+  `Séances : ${B.ls.length} (${Object.entries(B.mix).map(([k,n])=>k+' × '+n).join(', ')}) · assiduité ${B.pct} % · ${hm(B.dur)}${B.wk?' · '+B.wkHit+'/'+B.wk+' semaines à l’objectif':''}${B.cardio?' · '+fmt(B.cardio)+' min de cardio':''}`,
+  B.ups.length?'Charges en hausse : '+B.ups.map(u=>`${u.n} ${fmt(u.a)} → ${fmt(u.b)} kg`).join(' ; '):'Aucune charge augmentée.',
+  B.flat.length?'Stagnation : '+B.flat.map(u=>`${u.n} ${fmt(u.b)} kg (${u.k} séances)`).join(' ; '):'',
+  B.pains.size?'Gêne : '+[...B.pains].join(', '):'',
+  B.bd.length?'Mensurations : '+B.bd.map(x=>x.l+' '+sign(x.d)+' '+x.u).join(' ; '):'',
+  'Objectif : perdre du ventre, tonifier fessiers et jambes. Fais-moi le bilan de mon mois et dis-moi quoi ajuster le mois prochain.'].filter(Boolean).join('\n');
 }
 
 /* ---------- Relecture après « fini » ---------- */
@@ -722,11 +757,12 @@ function vCal(){
  <h2 style="margin-top:28px">Historique</h2>
  ${hist.length?`<div class="card list">${hist.slice(0,histN).map(l=>`<div class="item">${badge(l.plan)}<div class="grow"><b>${fr(l.date)}</b><span class="note">${esc(planInfo(l.plan).n)} · ${(l.entries||[]).length} exercices${l.dur?' · '+hm(num(l.dur)||0):''}</span></div><button class="lnk" data-act="selDay" data-a="${esc(l.date)}" data-b="1">Ouvrir</button></div>`).join('')}</div>${hist.length>histN?'<button class="btn ghost wide" data-act="histMore">Afficher plus</button>':''}`:'<div class="empty">Tes séances enregistrées apparaîtront ici.</div>'}`;
 }
+function logDetail(l,dlg){return `<div style="--c:var(--${esc(planInfo(l.plan).cat)})"><div class="row">${badge(l.plan,'ok')}<b>${esc(planInfo(l.plan).n)}</b>${l.dur?`<span class="tag">${hm(num(l.dur)||0)}</span>`:''}</div>
+ <div class="list">${(l.entries||[]).map(e=>`<div class="item"><span class="grow"><b>${esc(ex(e.ex).n)}</b><span class="note">${setsTxt(ex(e.ex),e.sets||[])}${e.feel?' · '+FEEL[e.feel]:''}${e.note?' · « '+esc(e.note)+' »':''}</span></span></div>`).join('')}</div>
+ ${l.note?`<p class="note">« ${esc(l.note)} »</p>`:''}<div class="row"><button class="btn sm" data-act="review" data-a="${esc(l.id)}">${dlg?'Prochaine fois':'Relire'}</button><button class="btn ghost sm" data-act="${dlg?'closeEdit':'editLog'}" data-a="${esc(l.id)}">Modifier</button>${dlg?'':`<button class="lnk bad" data-act="delLog" data-a="${esc(l.id)}">Supprimer</button>`}</div></div>`}
 function dayPanel(ds){
  const s=status(ds),t=today();let h=`<h3 id="day-panel">${fr(ds)}</h3>`;
- h+=s.logs.map(l=>`<div style="--c:var(--${esc(planInfo(l.plan).cat)})"><div class="row">${badge(l.plan)}<b>${esc(planInfo(l.plan).n)}</b>${l.dur?`<span class="tag">${hm(num(l.dur)||0)}</span>`:''}</div>
- <div class="list">${(l.entries||[]).map(e=>`<div class="item"><span class="grow"><b>${esc(ex(e.ex).n)}</b><span class="note">${setsTxt(ex(e.ex),e.sets||[])}${e.feel?' · '+FEEL[e.feel]:''}${e.note?' · « '+esc(e.note)+' »':''}</span></span></div>`).join('')}</div>
- ${l.note?`<p class="note">« ${esc(l.note)} »</p>`:''}<div class="row"><button class="btn sm" data-act="review" data-a="${esc(l.id)}">Relire</button><button class="btn ghost sm" data-act="editLog" data-a="${esc(l.id)}">Modifier</button><button class="lnk bad" data-act="delLog" data-a="${esc(l.id)}">Supprimer</button></div></div>`).join('');
+ h+=s.logs.map(l=>logDetail(l,false)).join('');
  if(s.plan&&!s.logs.length)h+=`<div class="row">${badge(s.plan,s.st==='missed'?'miss':'plan')}<div><b>${esc(planInfo(s.plan).n)}</b><br><span class="note">${s.st==='missed'?'Séance manquée':'Séance prévue · ≈ '+est(s.plan)+' min'}</span></div></div>
  <div class="row">${ds<=t?`<button class="btn sm" data-act="start" data-a="${esc(s.plan)}" data-b="${ds}">${ds===t?'Commencer':'Saisir cette séance'}</button>`:''}<button class="lnk bad" data-act="unplan" data-a="${ds}">Annuler cette séance</button></div>
  <div class="form"><label class="f">Déplacer au<input type="date" id="mv-date" value="${nextFree(ds<t?t:addDays(ds,1))}"></label><button class="btn ghost sm" data-act="move" data-a="${ds}">Déplacer</button></div>`;
@@ -856,6 +892,11 @@ const ACT={
   draft=null;saveDraft();selD=log.date;calM=new Date(pd(log.date).getFullYear(),pd(log.date).getMonth(),1);
   review(log,true);vSuivi()},
  feel:(d,b)=>{const en=entryOf(b);en.feel=en.feel===d.a?'':d.a;saveDraft();vSuivi()},
+ dayInfo:d=>{const ls=logsOn(d.a);if(!ls.length)return;openDlg(`<div class="row between"><h2>${fr(d.a)}</h2><button class="lnk" data-act="close">Fermer</button></div><p class="note" style="margin-bottom:10px">Séance faite ✓</p>${ls.map(l=>logDetail(l,true)).join('')}`)},
+ closeEdit:d=>{closeDlg();ACT.editLog(d)},
+ bilanSeen:d=>{lsSet('gym.bilanVu',d.a);vHome()},
+ copyBilan:async(d,b)=>{const txt=bilanText(d.a),box=b.closest('.card').querySelector('.cp-msg');let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch{}
+  if(box)box.innerHTML=ok?'Copié : colle-le dans ta discussion avec Claude.':'Copie ce texte pour Claude :<textarea readonly rows="6">'+esc(txt)+'</textarea>'},
  review:d=>{const l=S.logs.find(x=>x.id===d.a);if(l)review(l,false)},
  copyReview:async(d,b)=>{const l=S.logs.find(x=>x.id===d.a);if(!l)return;const txt=summaryText(l),box=b.closest('.card').querySelector('.cp-msg');let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch{}
   if(box)box.innerHTML=ok?'Copié : colle-le dans ta discussion avec Claude.':'Copie ce texte pour Claude :<textarea readonly rows="6">'+esc(txt)+'</textarea>'},
