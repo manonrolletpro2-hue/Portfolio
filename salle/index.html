@@ -144,6 +144,20 @@ button.day{font:inherit;color:inherit;cursor:pointer}
 .timer b{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
 .timer .grow{flex:1;font-size:14px}
 .timer .prog{background:rgb(128 128 128/.35);margin-top:6px}.timer .prog i{background:var(--bas)}
+.timer.go{background:var(--cardio);color:var(--on)}.timer.go .prog{visibility:hidden}
+.hiit{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:14px;text-align:center;padding:calc(16px + env(safe-area-inset-top)) 20px calc(26px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);transition:background .3s}
+.hiit.on{background:var(--bas);color:var(--on)}.hiit.off{background:var(--cardio);color:var(--on)}
+.hiit .top{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:start}
+.hiit .lnk{color:inherit}
+.hiit-mid{display:grid;gap:8px;justify-items:center;width:100%}
+.hiit-ph{font-size:clamp(46px,15vw,84px);font-weight:900;line-height:1;letter-spacing:.01em}
+.hiit-hint{font-size:19px;font-weight:700;max-width:22ch}
+.hiit-t{font-size:clamp(96px,34vw,170px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.hiit-r{font-size:18px;font-weight:700;opacity:.85}
+.hiit .prog{width:min(420px,100%);background:color-mix(in srgb,currentColor 22%,transparent)}.hiit .prog i{background:currentColor}
+.hiit .btn{background:color-mix(in srgb,currentColor 12%,transparent);color:inherit;border-color:currentColor;min-width:140px}
+.hiit .btn.fill{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.hiit .step button{border-color:currentColor;color:inherit}
 .timer .btn{border-color:var(--bg);background:var(--bg);color:var(--ink)}
 @media(min-width:900px){.timer{bottom:24px}}
 @media(prefers-reduced-motion:no-preference){.timer .prog i{transition:width 1s linear}}
@@ -213,6 +227,7 @@ dt{color:var(--mut)}dd{margin:0;font-weight:600}
  <section id="v-calendrier" hidden></section><section id="v-progression" hidden></section><section id="v-profil" hidden></section>
 </main>
 <div id="timer" class="timer" hidden></div>
+<div id="hiit" class="hiit" hidden role="timer" aria-live="polite"></div>
 <div id="dlg"></div>
 <script>
 {
@@ -277,11 +292,13 @@ side_plank:{n:'Gainage latéral',m:'Tapis',z:'Zone d’étirement',cat:'abdos',p
  how:['Sur un avant-bras, coude sous l’épaule, pieds superposés.','Monte le bassin pour aligner le corps.','Tiens, puis change de côté.'],tip:'Temps par côté. Trop dur ? Garde le genou du bas au sol.'},
 treadmill:{n:'Marche inclinée',m:'Tapis de course',z:'Zone cardio',cat:'cardio',p:'Cardio, fessiers, mollets',s:'Ischio-jambiers',t:'c',mode:'steady',fig:'tread',conf:2,alt:'stair',
  how:['Inclinaison 8 à 12 %, vitesse 5 à 5,5 km/h.','Marche à grands pas, bras libres.','Ne te tiens pas aux barres.'],tip:'Allure où tu peux encore parler, mais essoufflée.'},
-bike_hiit:{n:'Vélo en fractionné',m:'Vélo',z:'Zone cardio',cat:'cardio',p:'Cardio, cuisses',s:'Fessiers',t:'c',mode:'hiit',fig:'bike',conf:2,alt:'elliptical',
+walk_hiit:{n:'Marche inclinée en fractionné',m:'Tapis de course',z:'Zone cardio',cat:'cardio',p:'Cardio, fessiers, mollets',s:'Ischio-jambiers, quadriceps',t:'c',mode:'hiit',fig:'tread',conf:2,alt:'stair',iv:[60,60,6],ivh:['Pente 10 à 12 % · 5,5 à 6 km/h, sans courir','Pente 3 % · 4,5 km/h'],
+ how:['2 minutes tranquilles : pente 3 %, 4,5 km/h.','1 minute rapide : pente 10 à 12 %, 5,5 à 6 km/h, sans courir ni te tenir.','1 minute lente : pente 3 %, 4,5 km/h. Répète, puis 2 minutes de retour au calme.'],tip:'Pendant la minute rapide, tu ne dois presque plus pouvoir parler.'},
+bike_hiit:{n:'Vélo en fractionné',m:'Vélo',z:'Zone cardio',cat:'cardio',p:'Cardio, cuisses',s:'Fessiers',t:'c',mode:'hiit',fig:'bike',conf:2,alt:'walk_hiit',iv:[30,60,8],ivh:['Pédale vite, résistance forte','Pédale tranquille'],
  how:['3 minutes tranquilles pour démarrer.','Alterne 30 secondes rapides et 60 secondes tranquilles.','Termine par 2 minutes de retour au calme.'],tip:'Pendant les 30 secondes rapides, tu ne dois plus pouvoir parler.'},
 stair:{n:'Escalier',m:'Stair climber / stepper',z:'Zone cardio',cat:'cardio',p:'Cardio, fessiers',s:'Quadriceps, mollets',t:'c',mode:'steady',fig:'stair',conf:1,alt:'treadmill',
  how:['Rythme régulier, niveau 5 à 8.','Pose le pied entier sur la marche.','Effleure les rampes sans t’y appuyer.'],tip:'Le cardio qui sollicite le plus les fessiers.'},
-elliptical:{n:'Vélo elliptique',m:'Elliptique',z:'Zone cardio',cat:'cardio',p:'Cardio, corps entier',s:'—',t:'c',mode:'warm',fig:'ellip',conf:2,alt:'bike_hiit',
+elliptical:{n:'Vélo elliptique',m:'Elliptique',z:'Zone cardio',cat:'cardio',p:'Cardio, corps entier',s:'—',t:'c',mode:'warm',fig:'ellip',conf:2,alt:'treadmill',
  how:['Résistance légère.','Pousse et tire avec les bras.','Monte progressivement le rythme.'],tip:'Échauffement : tu dois finir légèrement chaude, pas fatiguée.'},
 rower:{n:'Rameur',m:'Rameur',z:'Zone cardio',cat:'cardio',p:'Cardio, dos, jambes',s:'Bras, gainage',t:'c',mode:'warm',fig:'rower',conf:1,alt:'elliptical',
  how:['Pousse d’abord avec les jambes.','Puis tire la poignée vers le bas des côtes.','Reviens bras, buste, puis jambes.'],tip:'Dos droit, mouvement fluide.'}
@@ -292,7 +309,7 @@ const DEF={
  A:{n:'Fessiers & jambes · force',cat:'bas',goal:'La séance clé : des charges lourdes sur les gros muscles pour galber fessiers et cuisses.',
   x:[X('elliptical',1,5,5,0),X('leg_press',3,8,8,90),X('hip_thrust',3,8,8,90),X('rdl',3,8,8,90),X('leg_curl',3,8,8,75),X('abduct',3,8,8,60),X('plank',3,30,45,45),X('treadmill',1,15,20,0)]},
  B:{n:'Haut du corps & sangle abdominale',cat:'haut',goal:'Dos, épaules, bras et abdos pour une silhouette harmonieuse, pendant que les jambes récupèrent.',
-  x:[X('rower',1,5,5,0),X('lat_pull',3,8,8,90),X('chest_press',3,8,8,90),X('row',3,8,8,90),X('shoulder',3,8,8,75),X('ab_machine',3,8,8,60),X('rotary',3,8,8,45),X('side_plank',2,30,40,30),X('bike_hiit',1,12,15,0)]},
+  x:[X('rower',1,5,5,0),X('lat_pull',3,8,8,90),X('chest_press',3,8,8,90),X('row',3,8,8,90),X('shoulder',3,8,8,75),X('ab_machine',3,8,8,60),X('rotary',3,8,8,45),X('side_plank',2,30,40,30),X('walk_hiit',1,12,16,0)]},
  C:{n:'Fessiers galbe & cardio',cat:'bas',goal:'Travail une jambe à la fois et fessier sous tous les angles, puis un cardio qui sollicite les fessiers.',
   x:[X('elliptical',1,5,5,0),X('goblet',3,8,8,90),X('lunges',3,8,8,75),X('step_up',3,8,8,60),X('kickback',3,8,8,60),X('leg_ext',3,8,8,60),X('adduct',3,8,8,60),X('plank',3,40,60,45),X('stair',1,10,15,0)]},
  D:{n:'Cardio doux & gainage · facultative',cat:'cardio',goal:'Un 4e jour pour augmenter la dépense sans fatiguer les jambes avant la séance suivante.',
@@ -300,7 +317,7 @@ const DEF={
 };
 /* Zones du corps : [principales, secondaires] */
 const ZN={epaules:'Épaules',pecs:'Pectoraux',biceps:'Biceps',triceps:'Triceps',abdos:'Abdominaux',obliques:'Obliques',dos:'Dos',trapezes:'Trapèzes',lombaires:'Lombaires',fessiers:'Grand fessier',moyen:'Moyen fessier',quads:'Quadriceps',ischios:'Ischio-jambiers',adducteurs:'Adducteurs',mollets:'Mollets'};
-const ZX={leg_press:'quads fessiers|ischios mollets adducteurs',hip_thrust:'fessiers|ischios lombaires abdos',rdl:'ischios fessiers|lombaires dos',abduct:'moyen|fessiers',adduct:'adducteurs|',leg_curl:'ischios|mollets fessiers',leg_ext:'quads|',goblet:'quads fessiers|adducteurs abdos lombaires',smith_squat:'quads fessiers|ischios lombaires',lunges:'fessiers quads|ischios adducteurs moyen mollets',step_up:'fessiers quads|ischios moyen mollets',kickback:'fessiers|ischios moyen',glute_machine:'fessiers|ischios',lat_pull:'dos|biceps epaules trapezes',chest_press:'pecs|triceps epaules',row:'dos trapezes|biceps epaules',shoulder:'epaules|triceps trapezes',curl:'biceps|',triceps:'triceps|',cable_crunch:'abdos|obliques',ab_machine:'abdos|obliques',ab_crunch:'abdos|obliques',rotary:'obliques|abdos',leg_raise:'abdos|quads',plank:'abdos|epaules fessiers lombaires',side_plank:'obliques|moyen epaules',treadmill:'fessiers mollets|quads ischios',bike_hiit:'quads|fessiers ischios mollets',stair:'fessiers quads|mollets ischios',elliptical:'quads fessiers|pecs dos biceps triceps',rower:'dos quads|fessiers biceps lombaires'};
+const ZX={leg_press:'quads fessiers|ischios mollets adducteurs',hip_thrust:'fessiers|ischios lombaires abdos',rdl:'ischios fessiers|lombaires dos',abduct:'moyen|fessiers',adduct:'adducteurs|',leg_curl:'ischios|mollets fessiers',leg_ext:'quads|',goblet:'quads fessiers|adducteurs abdos lombaires',smith_squat:'quads fessiers|ischios lombaires',lunges:'fessiers quads|ischios adducteurs moyen mollets',step_up:'fessiers quads|ischios moyen mollets',kickback:'fessiers|ischios moyen',glute_machine:'fessiers|ischios',lat_pull:'dos|biceps epaules trapezes',chest_press:'pecs|triceps epaules',row:'dos trapezes|biceps epaules',shoulder:'epaules|triceps trapezes',curl:'biceps|',triceps:'triceps|',cable_crunch:'abdos|obliques',ab_machine:'abdos|obliques',ab_crunch:'abdos|obliques',rotary:'obliques|abdos',leg_raise:'abdos|quads',plank:'abdos|epaules fessiers lombaires',side_plank:'obliques|moyen epaules',treadmill:'fessiers mollets|quads ischios',walk_hiit:'fessiers mollets|quads ischios',bike_hiit:'quads|fessiers ischios mollets',stair:'fessiers quads|mollets ischios',elliptical:'quads fessiers|pecs dos biceps triceps',rower:'dos quads|fessiers biceps lombaires'};
 const zones=id=>{const z=ZX[id]||(ex(id).zx)||'|',[a,b]=z.split('|');return{p:a.split(' ').filter(Boolean),s:b.split(' ').filter(Boolean)}};
 function bodyMap(id,cls=''){
  const z=zones(id),f=k=>z.p.includes(k)?'var(--c)':z.s.includes(k)?'color-mix(in srgb,var(--c) 38%,transparent)':'var(--soft)';
@@ -533,6 +550,7 @@ function exCard(en,i){
  return `<div class="card ex ${done===en.sets.length&&done?'done':''}" data-i="${i}" style="--c:var(--${esc(e.cat)})">
  <button class="ex-h" data-act="openEx" data-a="${i}"><span class="thumb">${fig(en.ex)}</span><span class="grow"><b>${esc(e.n)}</b><br><span class="note">${tgt(en.ex,en.tg)}${en.rest?' · repos '+en.rest+' s':''}${en.from?' · à la place de '+esc(ex(en.from).n):''}</span>${lastOf(en.ex,draft.id)?`<span class="last">${lastOf(en.ex,draft.id)}</span>`:''}</span><span class="tag ${done?'c':''}">${done}/${en.sets.length}</span></button>
  ${open?`<div class="ex-b"><div class="exrow"><span class="anim">${fig(en.ex,'',true)}</span>${tipOf(en,e,a)}</div>
+ ${e.mode==='hiit'&&done<en.sets.length?'<button class="btn wide" data-act="hiitOpen" style="margin:8px 0 4px">Lancer le fractionné guidé</button>':''}
 ${done<en.sets.length?`<div class="busy"><span>Machine prise ?</span>${draft.entries.some((x,k)=>k>i&&x.sets.some(y=>!y.done))?'<button class="chip" data-act="later">Plus tard</button>':''}${en.from?`<button class="chip" data-act="altEx" data-a="${esc(en.from)}">Revenir : ${esc(ex(en.from).n)}</button>`:''}${e.alt&&EX[e.alt]&&e.alt!==en.from?`<button class="chip" data-act="altEx" data-a="${esc(e.alt)}">${esc(ex(e.alt).n)}</button>`:''}<button class="chip" data-act="swapEx">Autre…</button></div>`:''}
  <div class="sets">${en.sets.map((s,j)=>`<div class="set ${s.done?'ok':''}" style="--n:${f.length}" data-j="${j}"><span>Série ${j+1}</span>${f.map(([k,l])=>`<input inputmode="${k==='lvl'?'text':'decimal'}" aria-label="${l}, série ${j+1}" placeholder="${ph(k)}" data-k="${k}" value="${esc(s[k]??'')}">`).join('')}<button class="chk" data-act="check" aria-label="Valider la série ${j+1}">✓</button></div>`).join('')}</div>
  <div class="row between"><span class="step"><button data-act="rest" data-a="-15" aria-label="Moins de repos">−</button>Repos ${en.rest} s<button data-act="rest" data-a="15" aria-label="Plus de repos">+</button></span><span class="row"><button class="lnk" data-act="addSet">+ série</button>${en.sets.length>1?'<button class="lnk" data-act="rmSet">− série</button>':''}</span></div>
@@ -556,12 +574,37 @@ function rest(sec){
  const tick=()=>{const r=Math.max(0,Math.round((end-Date.now())/1000));
   box.innerHTML=`<div class="grow">${r?'Repos':'C’est reparti !'}<div class="prog"><i style="width:${100*r/sec}%"></i></div></div><b>${Math.floor(r/60)}:${pad(r%60)}</b><button class="btn sm" data-act="restAdd">+15 s</button><button class="btn sm" data-act="restStop">${r?'Passer':'OK'}</button>`;
   box.dataset.end=end;box.dataset.sec=sec;
-  if(!r){clearInterval(tm);beep();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch{}}};
+  box.classList.toggle('go',!r);
+  if(!r){clearInterval(tm);try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch{}}};
  tick();tm=setInterval(tick,1000);
 }
-let AC=null;
-function beepInit(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch{}}
-function beep(){try{if(!AC)return;const t=AC.currentTime;[0,.22].forEach(d=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=880;g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.18,t+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d+.16);o.connect(g).connect(AC.destination);o.start(t+d);o.stop(t+d+.18)})}catch{}}
+/* Fractionné guidé : uniquement visuel (couleur plein écran + vibration), aucun son */
+let HI=null,htm=null;
+function hiitOpen(i){const en=draft&&draft.entries[i];if(!en)return;const e=ex(en.ex),iv=e.iv||[30,60,8];HI={i,on:iv[0],off:iv[1],n:iv[2],h:e.ivh||['Allure rapide','Allure tranquille'],run:false};hiitDraw()}
+function hiitSeq(){const q=[{k:'warm',l:'Échauffement',h:HI.h[1],d:120}];for(let r=1;r<=HI.n;r++){q.push({k:'on',l:'Rapide',h:HI.h[0],d:HI.on,r});q.push({k:'off',l:'Lent',h:HI.h[1],d:HI.off,r})}q.push({k:'cool',l:'Retour au calme',h:HI.h[1],d:120});return q}
+const mmss=x=>{const c=Math.max(0,Math.ceil(x));return Math.floor(c/60)+':'+pad(c%60)};
+function hiitDraw(){
+ const box=$('#hiit');if(!HI){box.hidden=true;box.className='hiit';clearInterval(htm);return}
+ box.hidden=false;const e=ex(draft.entries[HI.i].ex),tot=240+HI.n*(HI.on+HI.off);
+ if(!HI.run&&!HI.done){box.className='hiit';box.innerHTML=`<div class="top"><b>${esc(e.n)}</b><button class="lnk" data-act="hiitClose">Fermer</button></div>
+  <div class="hiit-mid"><div class="hiit-r">2 min d’échauffement, puis</div><span class="step"><button data-act="hiitN" data-a="-1" aria-label="Un tour de moins">−</button><b style="font-size:30px;min-width:3ch">${HI.n}</b><button data-act="hiitN" data-a="1" aria-label="Un tour de plus">+</button></span>
+  <div class="hiit-r">tours de ${mmss(HI.on)} rapide + ${mmss(HI.off)} lent</div><div class="hiit-hint" style="margin-top:8px">Total ${Math.round(tot/60)} min · l’écran change de couleur à chaque changement d’allure</div></div>
+  <button class="btn fill" data-act="hiitGo">Commencer</button>`;return}
+ if(HI.done){box.className='hiit off';box.innerHTML=`<div class="top"><b>${esc(e.n)}</b><span></span></div><div class="hiit-mid"><div class="hiit-ph">Terminé</div><div class="hiit-hint">${Math.round(HI.el/60)} min enregistrées</div></div><button class="btn" data-act="hiitClose">Fermer</button>`;return}
+ const q=HI.seq[HI.idx],left=HI.paused?HI.left:(HI.end-Date.now())/1000;
+ box.className='hiit '+(q.k==='on'?'on':q.k==='off'?'off':'');
+ box.innerHTML=`<div class="top"><b>${q.r?'Tour '+q.r+' / '+HI.n:esc(e.n)}</b><button class="lnk" data-act="hiitStop">${HI.sure&&Date.now()-HI.sure<4000?'Confirmer l’arrêt':'Arrêter'}</button></div>
+  <div class="hiit-mid"><div class="hiit-ph">${q.l}</div><div class="hiit-hint">${esc(q.h)}</div><div class="hiit-t">${mmss(Math.max(0,left))}</div><div class="prog"><i style="width:${100*(1-Math.max(0,left)/q.d)}%"></i></div>
+  ${HI.seq[HI.idx+1]?`<div class="hiit-r">Ensuite : ${HI.seq[HI.idx+1].l.toLowerCase()}</div>`:''}</div>
+  <button class="btn" data-act="hiitPause">${HI.paused?'Reprendre':'Pause'}</button>`;
+}
+function hiitTick(){if(!HI||!HI.run||HI.paused)return;let moved=false;
+ while(HI.end<=Date.now()){HI.idx++;moved=true;if(HI.idx>=HI.seq.length){hiitEnd(true);return}HI.end+=HI.seq[HI.idx].d*1000}
+ if(moved)try{navigator.vibrate&&navigator.vibrate(400)}catch{}
+ hiitDraw()}
+function hiitEnd(full){clearInterval(htm);const el=full?HI.seq.reduce((a,q)=>a+q.d,0):Math.max(0,(Date.now()-HI.t0)/1000-(HI.pz||0));
+ const en=draft&&draft.entries[HI.i];if(en&&el>=60){const s=en.sets.find(x=>!x.done)||en.sets[0];s.min=String(Math.round(el/60));if(full)s.done=true;saveDraft();vSuivi()}
+ if(full){HI.run=false;HI.done=true;HI.el=el;hiitDraw()}else{HI=null;hiitDraw()}}
 let wl=null;
 async function wake(on){try{if(on&&!wl&&navigator.wakeLock&&document.visibilityState==='visible'){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}else if(!on&&wl){const w=wl;wl=null;await w.release()}}catch{wl=null}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&draft&&!draft.edit&&cur()==='suivi')wake(true)});
@@ -873,7 +916,7 @@ const ACT={
  check:(d,b)=>{const en=entryOf(b),row=b.closest('.set'),s=en.sets[+row.dataset.j],e=ex(en.ex);s.done=!s.done;
   if(s.done){const k=e.t==='w'||e.t==='bw'?'r':e.t==='t'?'s':'min';if((s[k]??'')===''&&en.tg){s[k]=String(en.tg.lo);row.querySelector(`[data-k="${k}"]`).value=s[k]}}
   saveDraft();row.classList.toggle('ok',s.done);
-  if(s.done){beepInit();rest(en.rest);if(en.sets.every(x=>x.done)){const i=draft.entries.indexOf(en),nx=draft.entries.findIndex((x,j)=>j>i&&x.sets.some(y=>!y.done));draft.open=nx<0?draft.entries.findIndex(x=>x.sets.some(y=>!y.done)):nx;saveDraft()}}
+  if(s.done){rest(en.rest);if(en.sets.every(x=>x.done)){const i=draft.entries.indexOf(en),nx=draft.entries.findIndex((x,j)=>j>i&&x.sets.some(y=>!y.done));draft.open=nx<0?draft.entries.findIndex(x=>x.sets.some(y=>!y.done)):nx;saveDraft()}}
   vSuivi()},
  rest:(d,b)=>{const en=entryOf(b);en.rest=Math.max(0,en.rest+ +d.a);saveDraft();vSuivi()},
  restAdd:()=>{const b=$('#timer'),left=Math.max(0,(+b.dataset.end-Date.now())/1000);rest(Math.round(left)+15)},
@@ -892,6 +935,12 @@ const ACT={
   draft=null;saveDraft();selD=log.date;calM=new Date(pd(log.date).getFullYear(),pd(log.date).getMonth(),1);
   review(log,true);vSuivi()},
  feel:(d,b)=>{const en=entryOf(b);en.feel=en.feel===d.a?'':d.a;saveDraft();vSuivi()},
+ hiitOpen:(d,b)=>hiitOpen(+b.closest('.ex').dataset.i),
+ hiitN:d=>{HI.n=Math.min(15,Math.max(2,HI.n+ +d.a));hiitDraw()},
+ hiitGo:()=>{HI.seq=hiitSeq();HI.idx=0;HI.run=true;HI.paused=false;HI.t0=Date.now();HI.pz=0;HI.end=Date.now()+HI.seq[0].d*1000;clearInterval(htm);htm=setInterval(hiitTick,250);hiitDraw()},
+ hiitPause:()=>{if(HI.paused){HI.end=Date.now()+HI.left*1000;HI.pz+=(Date.now()-HI.ps)/1000;HI.paused=false}else{HI.left=(HI.end-Date.now())/1000;HI.ps=Date.now();HI.paused=true}hiitDraw()},
+ hiitStop:()=>{if(!HI.sure||Date.now()-HI.sure>4000){HI.sure=Date.now();hiitDraw();return}if(HI.paused){HI.pz+=(Date.now()-HI.ps)/1000}hiitEnd(false)},
+ hiitClose:()=>{HI=null;hiitDraw()},
  dayInfo:d=>{const ls=logsOn(d.a);if(!ls.length)return;openDlg(`<div class="row between"><h2>${fr(d.a)}</h2><button class="lnk" data-act="close">Fermer</button></div><p class="note" style="margin-bottom:10px">Séance faite ✓</p>${ls.map(l=>logDetail(l,true)).join('')}`)},
  closeEdit:d=>{closeDlg();ACT.editLog(d)},
  bilanSeen:d=>{lsSet('gym.bilanVu',d.a);vHome()},
