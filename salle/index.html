@@ -175,6 +175,8 @@ ol.how{margin:0;padding-inline-start:20px}ol.how li{margin:6px 0}
 .hbars{display:grid;gap:6px}
 .hb{display:grid;grid-template-columns:118px minmax(0,1fr) 26px;gap:8px;align-items:center;font-size:14px}
 .hb i{display:block;height:10px;border-radius:9px}.hb b{text-align:end}
+details.card>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}details.card[open]>summary{margin-bottom:12px}
+.next{margin-top:4px;font-size:15px}.next b{display:inline}
 ul.src{margin:6px 0 0;padding-inline-start:18px}ul.src li{margin:6px 0;font-size:15px}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0;font-size:15px}
 dt{color:var(--mut)}dd{margin:0;font-weight:600}
@@ -182,7 +184,7 @@ dt{color:var(--mut)}dd{margin:0;font-weight:600}
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap"><b>Mon coach salle</b><span class="note" id="sync"></span></div></header>
+<header class="top"><div class="wrap"><b>Mon coach salle</b><span class="note" id="sync" hidden></span></div></header>
 <nav id="nav">
  <a href="#accueil" data-v="accueil"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span>Accueil</span></a>
  <a href="#seances" data-v="seances"><svg viewBox="0 0 24 24"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg><span class="sm">Séances</span><span class="lg">Mes séances</span></a>
@@ -427,7 +429,7 @@ function history(id,except){return S.logs.filter(l=>l.id!==except).flatMap(l=>(l
 const usedEx=()=>[...new Set(S.logs.flatMap(l=>(l.entries||[]).map(e=>e.ex)))].filter(id=>history(id).length);
 function metric(e,sets){const m=k=>Math.max(...sets.map(s=>num(s[k])??0));return e.t==='w'?m('kg'):e.t==='bw'?m('r'):e.t==='t'?m('s'):sets.reduce((a,s)=>a+(num(s.min)??0),0)}
 const score=(e,sets)=>e.t==='w'?Math.max(...sets.map(s=>(num(s.kg)??0)*(1+(num(s.r)??0)/30))):metric(e,sets);
-function setsTxt(e,sets){return sets.map(s=>e.t==='w'?fmt(num(s.kg))+' kg × '+esc(s.r||'?'):e.t==='c'?esc(s.min||'?')+' min'+(s.lvl?' (niv. '+esc(s.lvl)+')':''):e.t==='t'?esc(s.s||'?')+' s':esc(s.r||'?')+' rép.').join(', ')}
+function setsTxt(e,sets){if(e.t==='w'&&sets.length>1&&sets.every(s=>s.kg===sets[0].kg))return fmt(num(sets[0].kg))+' kg × '+sets.map(s=>esc(s.r||'?')).join(', ');return sets.map(s=>e.t==='w'?fmt(num(s.kg))+' kg × '+esc(s.r||'?'):e.t==='c'?esc(s.min||'?')+' min'+(s.lvl?' (niv. '+esc(s.lvl)+')':''):e.t==='t'?esc(s.s||'?')+' s':esc(s.r||'?')+' rép.').join(', ')}
 function trend(id){
  const e=ex(id),v=history(id).map(h=>score(e,h.sets)),n=v.length;
  if(n<2)return{k:'new',l:'Début'};
@@ -436,29 +438,26 @@ function trend(id){
  if(v[n-1]<v[n-2])return{k:'down',l:'En baisse'};
  return{k:'flat',l:'Stable'};
 }
-function hrZone(mode){const a=num(S.cfg.age);if(!a||mode==='warm')return '';const m=220-a,[lo,hi]=mode==='hiit'?[.8,.9]:[.6,.7];return ` Fréquence cardiaque cible : ${Math.round(m*lo)}–${Math.round(m*hi)} bpm${mode==='hiit'?' pendant les phases rapides':''}.`}
+function hrZone(mode){const a=num(S.cfg.age);if(!a||mode==='warm')return '';const m=220-a,[lo,hi]=mode==='hiit'?[.8,.9]:[.6,.7];return ` · FC ${Math.round(m*lo)}–${Math.round(m*hi)}`}
 function advice(id,t,except){
  const e=ex(id),h=history(id,except),last=h[h.length-1],hi=t?t.hi:12,lo=t?t.lo:8,inc=e.inc||2.5,R=(kg,pre,tip)=>({last,kg,pre,tip,txt:pre+tip});
  if(!last){
-  if(e.t==='w'){
-   if(e.me)return R(e.me,'',`Ta charge notée au club : <b>${fmt(e.me)} kg</b>${e.from?` (tu avais commencé à ${fmt(e.from)} kg)`:''}. Pars de là et vise ${hi} répétitions propres.`);
-   return R(e.st??'','',(e.st?`Départ conseillé : <b>${fmt(e.st)} kg</b>, à ajuster selon tes sensations. `:'')+'Les deux dernières répétitions doivent être difficiles mais propres.');
-  }
-  return R('','',esc(e.tip||'')+(e.t==='c'?hrZone(e.mode):''));
+  if(e.t==='w')return e.me?R(e.me,'',`Ta charge : <b>${fmt(e.me)} kg</b>`):R(e.st??'','',e.st?`Départ conseillé : <b>${fmt(e.st)} kg</b>`:'Les 2 dernières rép. doivent être dures');
+  return R('','',e.t==='c'?esc(e.tip||'')+hrZone(e.mode):'');
  }
- const fl=last.feel,pre=`Dernière fois (${frS(last.date)}) : ${setsTxt(e,last.sets)}${fl?' · ressenti « '+FEEL[fl]+' »':''}${last.note?' · « '+esc(last.note)+' »':''}. `;
- if(fl==='pain'){const alt=e.alt?ex(e.alt).n:'';return R(e.t==='w'?metric(e,last.sets):'',pre,`<b>Tu avais noté une gêne</b> : ${e.t==='w'?(e.stack?'descends d’un cran sur la pile, ':'baisse la charge, '):''}vérifie la technique${alt?' ou remplace par « '+esc(alt)+' »':''}. Si la douleur revient, arrête l’exercice.`)}
+ const fl=last.feel,pre=`<span class="note">${frS(last.date)} : ${setsTxt(e,last.sets)}${fl?' · '+FEEL[fl]:''}${last.note?' · « '+esc(last.note)+' »':''}</span><br>`;
+ if(fl==='pain')return R(e.t==='w'?metric(e,last.sets):'',pre,`<b>Gêne la dernière fois</b> : allège${e.alt?' ou remplace par '+esc(ex(e.alt).n):''}`);
  if(e.t==='w'){
   const mx=metric(e,last.sets),reps=last.sets.map(s=>num(s.r)??0),all=reps.length>=(t?t.s:1)&&reps.every(r=>r>=hi);
-  if(all&&fl==='hard')return R(mx,pre,`<b>Garde ${fmt(mx)} kg</b> : tu as réussi tes ${hi} répétitions, mais c’était difficile. Monte quand ce sera plus confortable.`);
-  if(all||(fl==='easy'&&reps.every(r=>r>=lo)))return R(e.stack?mx:mx+inc,pre,(e.stack?`<b>Monte d’un cran sur la pile</b> (au-dessus de ${fmt(mx)} kg)`:`<b>Teste ${fmt(mx+inc)} kg</b>`)+(fl==='easy'?' : tu l’as trouvé trop facile.':` : toutes tes séries sont validées à ${hi} répétitions.`)+' Garde-le seulement si la technique reste propre.');
-  if(reps.every(r=>r<lo)&&mx-inc>0)return R(e.stack?mx:mx-inc,pre,e.stack?`<b>Descends d’un cran sur la pile</b> pour atteindre au moins ${lo} répétitions.`:`<b>Redescends à ${fmt(mx-inc)} kg</b> pour atteindre au moins ${lo} répétitions.`);
-  return R(mx,pre,`<b>Garde ${fmt(mx)} kg</b> et vise ${hi} répétitions sur chaque série${fl==='hard'?' : c’était difficile, c’est en consolidant que tu progresses':''}.`);
+  if(all&&fl==='hard')return R(mx,pre,`<b>Garde ${fmt(mx)} kg</b>`);
+  if(all||(fl==='easy'&&reps.every(r=>r>=lo)))return R(e.stack?mx:mx+inc,pre,e.stack?`<b>Monte d’un cran</b> (au-dessus de ${fmt(mx)} kg)`:`<b>Passe à ${fmt(mx+inc)} kg</b>`);
+  if(reps.every(r=>r<lo)&&mx-inc>0)return R(e.stack?mx:mx-inc,pre,e.stack?'<b>Descends d’un cran</b>':`<b>Redescends à ${fmt(mx-inc)} kg</b>`);
+  return R(mx,pre,`<b>Garde ${fmt(mx)} kg</b>, vise ${hi} rép.`);
  }
- if(e.t==='t')return R('',pre,metric(e,last.sets)>=hi||fl==='easy'?'<b>Objectif atteint</b> : ajoute 5 secondes par série.':`<b>Vise ${Math.min(hi,metric(e,last.sets)+5)} s.</b>`);
- if(e.t==='bw')return R('',pre,`<b>Vise ${metric(e,last.sets)+1} répétitions.</b>`);
+ if(e.t==='t')return R('',pre,metric(e,last.sets)>=hi||fl==='easy'?'<b>+5 s par série</b>':`<b>Vise ${Math.min(hi,metric(e,last.sets)+5)} s</b>`);
+ if(e.t==='bw')return R('',pre,`<b>Vise ${metric(e,last.sets)+1} rép.</b>`);
  const done=metric(e,last.sets);
- return R('',pre,(done>=hi||fl==='easy'?'<b>Durée atteinte</b> : monte d’un cran l’inclinaison ou le niveau.':`<b>Vise ${Math.min(hi,done+2)} minutes</b> à la même intensité.`)+hrZone(e.mode));
+ return R('',pre,(done>=hi||fl==='easy'?'<b>Monte d’un niveau</b>':`<b>Vise ${Math.min(hi,done+2)} min</b>`)+hrZone(e.mode));
 }
 
 /* =====================================================================
@@ -483,9 +482,9 @@ function vSuivi(){
  const el=$('#v-suivi');
  if(!draft){
   const nx=nextSession(),t=today();
-  el.innerHTML=`<h1>Suivi</h1><p class="note">Lance une séance pour noter tes charges, séries et répétitions au fur et à mesure. Le minuteur de repos démarre à chaque série validée.</p>
+  el.innerHTML=`<h1>Suivi</h1>
   <div class="card list">${Object.keys(plans()).map(k=>{const p=planInfo(k);return `<div class="item">${badge(k)}<div class="grow"><b>${esc(p.n)}</b><span class="note">≈ ${est(k)} min · ${p.x.length} exercices${nx&&nx.plan===k&&nx.ds===t?' · prévue aujourd’hui':''}</span></div><button class="btn sm ${nx&&nx.plan===k?'':'ghost'}" data-act="start" data-a="${k}">Démarrer</button></div>`}).join('')}
-  <div class="item"><span class="pl" style="--c:var(--libre)">L</span><div class="grow"><b>Séance libre</b><span class="note">Tu choisis tes exercices au fur et à mesure</span></div><button class="btn sm ghost" data-act="start" data-a="">Démarrer</button></div></div>`;
+  <div class="item"><span class="pl" style="--c:var(--libre)">L</span><div class="grow"><b>Séance libre</b></div><button class="btn sm ghost" data-act="start" data-a="">Démarrer</button></div></div>`;
   return;
  }
  const p=planInfo(draft.plan),d=setsDone(),n=setsAll();
@@ -495,7 +494,7 @@ function vSuivi(){
   ${draft.entries.map((en,i)=>exCard(en,i)).join('')||'<div class="empty">Ajoute ton premier exercice.</div>'}
   <button class="btn ghost wide" data-act="addEx">+ Ajouter un exercice</button>
   <div class="card"><h3>Terminer la séance</h3><div class="form"><label class="f">Durée (min)<input id="d-dur" inputmode="numeric" placeholder="calcul auto" value="${esc(draft.dur)}"></label></div>
-  <label class="f">Ressenti général<textarea id="d-note" placeholder="Forme du jour, difficulté, fierté du jour…">${esc(draft.note)}</textarea></label>
+  <label class="f">Commentaire de séance<textarea id="d-note" placeholder="Forme du jour">${esc(draft.note)}</textarea></label>
   <button class="btn wide" data-act="finish">J’ai fini · enregistrer et relire</button><button class="lnk bad" data-act="cancelDraft">Abandonner sans enregistrer</button></div>`;
  tickElapsed();
 }
@@ -504,11 +503,11 @@ function exCard(en,i){
  const ph=k=>k==='r'||k==='s'||k==='min'?(en.tg?en.tg.lo+(en.tg.hi!==en.tg.lo?'–'+en.tg.hi:''):''):k==='kg'?'kg':'niv.';
  return `<div class="card ex ${done===en.sets.length&&done?'done':''}" data-i="${i}" style="--c:var(--${esc(e.cat)})">
  <button class="ex-h" data-act="openEx" data-a="${i}"><span class="thumb">${fig(en.ex)}</span><span class="grow"><b>${esc(e.n)}</b><br><span class="note">${tgt(en.ex,en.tg)}${en.rest?' · repos '+en.rest+' s':''}</span></span><span class="tag ${done?'c':''}">${done}/${en.sets.length}</span></button>
- ${open?`<div class="ex-b"><div class="tip">${a.txt}</div><div class="zrow">${bodyMap(en.ex,'mini')}<span class="note">${esc(zoneTxt(en.ex))}</span></div>
+ ${open?`<div class="ex-b">${a.txt?`<div class="tip">${a.txt}</div>`:''}
  <div class="sets">${en.sets.map((s,j)=>`<div class="set ${s.done?'ok':''}" style="--n:${f.length}" data-j="${j}"><span>Série ${j+1}</span>${f.map(([k,l])=>`<input inputmode="${k==='lvl'?'text':'decimal'}" aria-label="${l}, série ${j+1}" placeholder="${ph(k)}" data-k="${k}" value="${esc(s[k]??'')}">`).join('')}<button class="chk" data-act="check" aria-label="Valider la série ${j+1}">✓</button></div>`).join('')}</div>
  <div class="row between"><span class="step"><button data-act="rest" data-a="-15" aria-label="Moins de repos">−</button>Repos ${en.rest} s<button data-act="rest" data-a="15" aria-label="Plus de repos">+</button></span><span class="row"><button class="lnk" data-act="addSet">+ série</button>${en.sets.length>1?'<button class="lnk" data-act="rmSet">− série</button>':''}</span></div>
- <div><span class="note">Ressenti</span><div class="chips" role="group" aria-label="Ressenti">${Object.entries(FEEL).map(([k,l])=>`<button class="chip ${en.feel===k?'on':''}" data-act="feel" data-a="${k}" aria-pressed="${en.feel===k}">${l}</button>`).join('')}</div></div>
- <input data-note placeholder="Commentaire (réglage du siège, sensation…)" value="${esc(en.note)}" aria-label="Commentaire sur l’exercice">
+ <div><div class="chips" role="group" aria-label="Ressenti">${Object.entries(FEEL).map(([k,l])=>`<button class="chip ${en.feel===k?'on':''}" data-act="feel" data-a="${k}" aria-pressed="${en.feel===k}">${l}</button>`).join('')}</div></div>
+ <input data-note placeholder="Commentaire (réglage, sensation)" value="${esc(en.note)}" aria-label="Commentaire sur l’exercice">
  <div class="row"><button class="lnk" data-act="info" data-a="${esc(en.ex)}">Consignes</button><button class="lnk" data-act="swapEx">Remplacer</button><button class="lnk bad" data-act="rmEx">Retirer</button></div></div>`:''}</div>`;
 }
 function tickElapsed(){const el=$('#el-time');if(el&&draft){const s=Math.max(0,Math.floor((Date.now()-draft.start)/1000));el.textContent='en cours depuis '+Math.floor(s/60)+' min'}}
@@ -536,16 +535,15 @@ function vHome(){
   tot=S.logs.reduce((a,l)=>a+(num(l.dur)||0),0),miss=lastMissed(),st=streak();
  let hero;
  if(draft)hero=heroCard(draft.plan,'Séance en cours',`${setsDone()} séries validées sur ${setsAll()}`,'<button class="btn" data-act="go" data-a="suivi">Reprendre ma séance</button>');
- else if(nx){const isT=nx.ds===t,p=planInfo(nx.plan);hero=heroCard(nx.plan,isT?'Prochaine séance · aujourd’hui':'Prochaine séance · '+fr(nx.ds),`${esc(p.goal)} Environ ${est(nx.plan)} min, ${p.x.length} exercices.`,
+ else if(nx){const isT=nx.ds===t,p=planInfo(nx.plan);hero=heroCard(nx.plan,isT?'Prochaine séance · aujourd’hui':'Prochaine séance · '+fr(nx.ds),`≈ ${est(nx.plan)} min · ${p.x.length} exercices`,
   isT?`<button class="btn" data-act="start" data-a="${nx.plan}">Commencer</button><button class="btn ghost" data-act="go" data-a="seances">Voir le détail</button>`:`<button class="btn" data-act="moveToday" data-a="${nx.ds}">La faire aujourd’hui</button><button class="btn ghost" data-act="go" data-a="seances">Voir le détail</button>`)}
  else hero=`<div class="card"><h2>Aucune séance programmée</h2><p class="note">Choisis tes jours de salle dans ton profil.</p><button class="btn" data-act="go" data-a="profil">Choisir mes jours</button></div>`;
  $('#v-accueil').innerHTML=`<h1>Bonjour${S.cfg.name?' '+esc(S.cfg.name):''}</h1>
  ${hero}
- ${miss&&!draft?`<div class="card"><div class="row between"><div><b>Séance ${esc(planFor(miss))} de ${DL[pd(miss).getDay()]} manquée</b><br><span class="note">Pas grave : décale-la plutôt que de la sauter.</span></div><div class="row"><button class="btn sm" data-act="catchUp" data-a="${miss}">La reprogrammer</button><button class="lnk" data-act="skip" data-a="${miss}">Ignorer</button></div></div></div>`:''}
+ ${miss&&!draft?`<div class="card"><div class="row between"><div><b>Séance ${esc(planFor(miss))} de ${DL[pd(miss).getDay()]} manquée</b></div><div class="row"><button class="btn sm" data-act="catchUp" data-a="${miss}">La reprogrammer</button><button class="lnk" data-act="skip" data-a="${miss}">Ignorer</button></div></div></div>`:''}
  <div class="week">${Array.from({length:7},(_,i)=>{const ds=addDays(ymd(mon),i),s=status(ds);return `<div class="day ${ds===t?'today':''}"><small>${DN[pd(ds).getDay()]}</small><b>${pd(ds).getDate()}</b>${s.st==='done'?badge(s.logs[0].plan):s.st?badge(s.plan,s.st==='missed'?'miss':'plan'):'<span class="none"></span>'}</div>`}).join('')}</div>
  <div class="tiles"><div class="tile"><b>${wk}/${target()}</b><span>séances cette semaine</span></div><div class="tile"><b>${mo}</b><span>séances en ${MN[new Date().getMonth()]}</span></div><div class="tile"><b>${hm(tot)}</b><span>passées à la salle</span></div><div class="tile"><b>${st}</b><span>semaine${st>1?'s':''} d’affilée à l’objectif</span></div></div>
- <div class="cols eq"><div>${bilan(t.slice(0,7))}</div><div><div class="card"><h3>Mes objectifs</h3><div class="chips">${String(S.cfg.goals||'').split('\n').filter(g=>g.trim()).map(g=>`<span class="tag">${esc(g.trim())}</span>`).join('')}</div>
- <p class="note">La graisse du ventre ne se perd pas « localement » : elle diminue quand la masse grasse globale baisse. Ton programme combine donc musculation des grands groupes musculaires, cardio et gainage, à accompagner d’une alimentation en léger déficit et riche en protéines.</p></div></div></div>`;
+ <div class="cols eq"><div>${lastCard()}</div><div>${bilan(t.slice(0,7))}</div></div>`;
 }
 
 function bilan(ym){
@@ -556,10 +554,10 @@ function bilan(ym){
   const bf=h.filter(x=>x.date<first),a=metric(e,(bf.length?bf[bf.length-1]:inM[0]).sets),b=metric(e,inM[inM.length-1].sets);if(b>a)ups.push({n:e.n,a,b})}
  const bs=[...S.body].sort((a,b)=>a.date<b.date?-1:1),bd=BODY.map(([k,l,u])=>{const v=bs.filter(b=>num(b[k])!=null),inM=v.filter(b=>b.date.startsWith(ym));if(!inM.length)return null;const bf=v.filter(b=>b.date<first),a=num((bf.length?bf[bf.length-1]:inM[0])[k]),b=num(inM[inM.length-1][k]);return a===b?null:`${l} ${sign(b-a)} ${u}`}).filter(Boolean);
  const pct=planned?Math.min(100,Math.round(100*new Set(ls.map(l=>l.date)).size/planned)):0;
- return `<div class="card"><h3>Bilan de ${MN[m-1]} ${y}</h3>${!ls.length?'<p class="note">Aucune séance enregistrée ce mois-ci pour l’instant. Ton bilan se remplira tout seul.</p>':`
+ return `<div class="card"><h3>Bilan de ${MN[m-1]} ${y}</h3>${!ls.length?'<p class="note">Aucune séance ce mois-ci.</p>':`
  <div class="big"><div><b>${ls.length}</b><span>séance${ls.length>1?'s':''}</span></div><div><b>${pct} %</b><span>d’assiduité</span></div><div><b>${hm(dur)}</b><span>d’entraînement</span></div></div>
- <div><b>${ups.length} charge${ups.length>1?'s':''} augmentée${ups.length>1?'s':''}</b>${ups.length?`<div class="list">${ups.slice(0,6).map(u=>`<div class="item"><span class="grow">${esc(u.n)}</span><span class="tag c up">${fmt(u.a)} → ${fmt(u.b)} kg</span></div>`).join('')}</div>`:'<p class="note">Les hausses de charge du mois apparaîtront ici.</p>'}</div>
- <p class="note">${bd.length?'Mensurations : '+esc(bd.join(' · '))+'.':'Ajoute une mensuration ce mois-ci pour suivre ton évolution physique.'}</p>`}</div>`;
+ <div><b>${ups.length} charge${ups.length>1?'s':''} augmentée${ups.length>1?'s':''}</b>${ups.length?`<div class="list">${ups.slice(0,6).map(u=>`<div class="item"><span class="grow">${esc(u.n)}</span><span class="tag c up">${fmt(u.a)} → ${fmt(u.b)} kg</span></div>`).join('')}</div>`:''}</div>
+ ${bd.length?'<p class="note">Mensurations : '+esc(bd.join(' · '))+'</p>':''}`}</div>`;
 }
 
 /* ---------- Relecture après « fini » ---------- */
@@ -572,23 +570,21 @@ function summaryText(l){
   'fini : relis mes commentaires et conseille-moi pour la prochaine séance.'].filter((x,i,a)=>x!==''||i===a.length-2).join('\n');
 }
 function review(log,fresh){
- const P=planInfo(log.plan),E=log.entries||[],n=k=>E.filter(e=>e.feel===k).length,s=x=>x>1?'s':'',msgs=[];
- if(n('pain'))msgs.push(`<b>${n('pain')} exercice${s(n('pain'))} avec une gêne</b> : la prochaine fois, on allège ou on change d’exercice. Ne force jamais sur une douleur.`);
- if(n('easy'))msgs.push(`<b>${n('easy')} exercice${s(n('easy'))} trop facile${s(n('easy'))}</b> : la charge monte à la prochaine séance.`);
- if(n('hard'))msgs.push(`<b>${n('hard')} exercice${s(n('hard'))} difficile${s(n('hard'))}</b> : on garde la même charge pour consolider.`);
- const nf=E.filter(e=>ex(e.ex).t!=='c'&&!e.feel).length;
- if(nf)msgs.push(`${nf} exercice${s(nf)} sans ressenti : touche un bouton de ressenti la prochaine fois, les conseils seront plus précis.`);
- if(!msgs.length)msgs.push('<b>Tout s’est bien passé</b> : continue sur cette lancée.');
- const ups=E.filter(e=>trend(e.ex).k==='up').length,sets=E.reduce((a,e)=>a+(e.sets||[]).length,0);
- openDlg(`<div class="row between"><h2>${fresh?'Séance enregistrée, bravo !':'Relecture de ta séance'}</h2><button class="lnk" data-act="close">Fermer</button></div>
- <p class="note">${badge(log.plan)} ${esc(P.n)} · ${fr(log.date)}</p>
- ${fresh?`<div class="big"><div><b>${sets}</b><span>séries</span></div><div><b>${hm(num(log.dur)||0)}</b><span>d’entraînement</span></div><div><b>${ups}</b><span>exercice${s(ups)} en progrès</span></div></div>`:''}
- <div class="tip"><b>Relecture de tes commentaires</b><ul class="src">${msgs.map(m=>`<li>${m}</li>`).join('')}</ul>${log.note?`Ton ressenti général : « ${esc(log.note)} »`:''}</div>
- <div class="list">${E.map(en=>{const e=ex(en.ex),t=P.x.find(x=>x.e===en.ex)||null,a=advice(en.ex,t);return `<div class="item" style="align-items:flex-start;--c:var(--${esc(e.cat)})"><span class="thumb" style="width:52px">${fig(en.ex)}</span><div class="grow"><b>${esc(e.n)}</b><span class="note">${setsTxt(e,en.sets||[])}</span>
-  ${en.feel||en.note?`<div class="row" style="gap:6px;margin-top:4px">${en.feel?`<span class="tag c ${{pain:'down',easy:'up',hard:'stag'}[en.feel]||''}">${FEEL[en.feel]}</span>`:''}${en.note?`<span class="note">« ${esc(en.note)} »</span>`:''}</div>`:''}
-  <div class="note" style="margin-top:4px">Prochaine fois : ${a.tip}</div></div></div>`}).join('')}</div>
- <div class="row"><button class="btn" data-act="copyReview" data-a="${esc(log.id)}">Copier pour Claude</button>${fresh?'<button class="btn ghost" data-act="closeGo" data-a="progression">Voir ma progression</button>':''}</div>
- <p class="note" id="cp-msg">Pour une relecture plus poussée, copie ce résumé et colle-le dans ta discussion avec Claude : il se termine par « fini ».</p>`);
+ const P=planInfo(log.plan),E=log.entries||[],ups=E.filter(e=>trend(e.ex).k==='up').length,sets=E.reduce((a,e)=>a+(e.sets||[]).length,0);
+ openDlg(`<div class="row between"><h2>${fresh?'Bravo, séance finie':'Séance du '+frS(log.date)}</h2><button class="lnk" data-act="close">Fermer</button></div>
+ <div class="row">${badge(log.plan)}<span>${esc(P.n)}</span></div>
+ <div class="big"><div><b>${sets}</b><span>séries</span></div><div><b>${hm(num(log.dur)||0)}</b><span>durée</span></div><div><b>${ups}</b><span>en progrès</span></div></div>
+ ${log.note?`<div class="tip">« ${esc(log.note)} »</div>`:''}
+ <h3>Prochaine fois</h3>
+ <div class="list">${E.map(en=>{const e=ex(en.ex),a=advice(en.ex,P.x.find(x=>x.e===en.ex)||null);return `<div class="item" style="display:block;--c:var(--${esc(e.cat)})"><b>${esc(e.n)}</b><span class="note">${setsTxt(e,en.sets||[])}${en.feel?' · '+FEEL[en.feel]:''}${en.note?' · « '+esc(en.note)+' »':''}</span>${a.tip?`<div class="next">→ ${a.tip}</div>`:''}</div>`}).join('')}</div>
+ <div class="row"><button class="btn" data-act="copyReview" data-a="${esc(log.id)}">Copier pour Claude</button>${fresh?'<button class="btn ghost" data-act="closeGo" data-a="accueil">Terminé</button>':''}</div>
+ <div class="cp-msg note"></div>`);
+}
+function lastCard(){
+ const l=[...S.logs].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.ts||0)-(a.ts||0))[0];if(!l)return '';
+ return `<div class="card"><div class="row between"><h3>Dernière séance</h3><span class="note">${frS(l.date)} · séance ${esc(l.plan)}</span></div>
+ <div class="list">${(l.entries||[]).map(en=>{const e=ex(en.ex);return `<div class="item"><span class="grow"><b>${esc(e.n)}</b><span class="note">${setsTxt(e,en.sets||[])}${en.feel?' · '+FEEL[en.feel]:''}</span></span></div>`}).join('')}</div>
+ <div class="row"><button class="btn sm" data-act="review" data-a="${esc(l.id)}">Prochaine fois</button><button class="btn ghost sm" data-act="copyReview" data-a="${esc(l.id)}">Copier pour Claude</button></div><div class="cp-msg note"></div></div>`;
 }
 
 /* ---------- Mes séances : programme + bibliothèque ---------- */
@@ -597,18 +593,15 @@ function availTag(id){const e=ex(id),a=S.cfg.avail[id];return a==='yes'?'<span c
 function vSeances(){
  const P=plans();
  $('#v-seances').innerHTML=`<h1>Mes séances</h1>
- <p>Trois séances par semaine, une quatrième facultative. Chaque exercice de musculation se fait en <b>3 séries de 8 répétitions</b>. Les jambes et les fessiers sont travaillés deux fois, avec au moins 48 heures de récupération entre les deux ; le haut du corps et les abdos s’intercalent.</p>
- ${S.cfg.plans&&S.cfg.pv!==PV?`<div class="card"><b>Nouveau programme disponible</b><p class="note">Tu avais modifié ton programme avant le passage en 3 séries de 8 et l’ajout des machines notées au club. Ta version est conservée.</p><button class="btn sm" data-act="pReset">Passer au nouveau programme</button></div>`:''}
+ ${S.cfg.plans&&S.cfg.pv!==PV?`<div class="card"><b>Nouveau programme disponible</b><button class="btn sm" data-act="pReset">Passer au nouveau programme</button></div>`:''}
  ${Object.keys(P).map(k=>{const p=P[k],op=openPlan===k,ed=editPlan===k;return `<div class="card" style="--c:var(--${esc(p.cat)})"><button class="plan-h" data-act="togglePlan" data-a="${k}" aria-expanded="${op}">${badge(k)}<span class="grow"><h3>${esc(p.n)}</h3><span class="note">≈ ${est(k)} min · ${p.x.length} exercices</span></span><i>${op?'−':'+'}</i></button>
- ${op?`<p>${esc(p.goal)}</p><div class="list">${p.x.map((t,i)=>{const e=ex(t.e),no=S.cfg.avail[t.e]==='no'&&e.alt;return `<div class="item" style="align-items:flex-start"><button class="thumb" data-act="info" data-a="${esc(t.e)}" style="border:0" aria-label="Voir ${esc(e.n)}">${fig(t.e)}</button><div class="grow"><b>${i+1}. ${esc(e.n)}</b>
+ ${op?`<div class="list">${p.x.map((t,i)=>{const e=ex(t.e),no=S.cfg.avail[t.e]==='no'&&e.alt;return `<div class="item" style="align-items:flex-start"><button class="thumb" data-act="info" data-a="${esc(t.e)}" style="border:0" aria-label="Voir ${esc(e.n)}">${fig(t.e)}</button><div class="grow"><b>${i+1}. ${esc(e.n)}</b>
   ${ed?`<div class="edit" data-i="${i}">${[['s','Séries'],['lo','Min'],['hi','Max'],['r','Repos s']].map(([f,l])=>`<label class="f">${l}<input inputmode="numeric" data-pf="${f}" value="${t[f]}"></label>`).join('')}</div><div class="row"><button class="lnk" data-act="pMove" data-a="${i}" data-b="-1">Monter</button><button class="lnk" data-act="pMove" data-a="${i}" data-b="1">Descendre</button><button class="lnk" data-act="pSwap" data-a="${i}">Remplacer</button><button class="lnk bad" data-act="pDel" data-a="${i}">Retirer</button></div>`
-  :`<span class="note">${tgt(t.e,t)}${t.r?' · repos '+t.r+' s':''}${e.t==='w'&&e.me?' · ta charge : '+fmt(e.me)+' kg':e.t==='w'&&e.st?' · départ conseillé '+fmt(e.st)+' kg':''}</span><br><span class="note">Zones : ${esc(zoneTxt(t.e))}</span><br><span class="note">${esc(e.tip||'')}</span>${no?`<br><span class="tag c stag">Remplacé par : ${esc(ex(e.alt).n)}</span>`:''}`}</div></div>`}).join('')}</div>
+  :`<span class="note">${tgt(t.e,t)}${t.r?' · repos '+t.r+' s':''}${e.t==='w'&&e.me?' · ta charge : '+fmt(e.me)+' kg':e.t==='w'&&e.st?' · départ conseillé '+fmt(e.st)+' kg':''}</span><br><span class="note">${esc(zones(t.e).p.map(k=>ZN[k]).join(', '))}</span>${no?`<br><span class="tag c stag">Remplacé par : ${esc(ex(e.alt).n)}</span>`:''}`}</div></div>`}).join('')}</div>
  <div class="row">${ed?`<button class="btn sm" data-act="pAdd">+ Ajouter un exercice</button><button class="btn sm ghost" data-act="editPlan" data-a="">Terminer</button><button class="lnk bad" data-act="pReset">Revenir au programme d’origine</button>`:`<button class="btn sm" data-act="start" data-a="${k}">Démarrer cette séance</button><button class="btn sm ghost" data-act="editPlan" data-a="${k}">Modifier</button>`}</div>`:''}</div>`}).join('')}
- <div class="card"><h3>Comment progresser</h3><p class="note">Quand tu réussis tes 3 séries de 8 répétitions, ou que tu notes un exercice « trop facile », l’appli te propose le cran au-dessus à la séance suivante. Si tu notes une gêne, elle te propose d’alléger ou de changer d’exercice. Les charges de départ sont des repères, à ajuster dès la première séance ; celles des machines que tu as notées au club sont reprises telles quelles.</p></div>
  ${sourcesCard()}
  <h2 style="margin-top:28px">Bibliothèque d’exercices</h2>
- <p class="note">Le site de Basic-Fit confirme les zones du club de Romans-sur-Isère (musculation, cardio, poids libres, fonctionnelle, étirement) mais ne publie pas la liste de ses machines. Chaque exercice indique donc s’il reste à vérifier, et par quoi le remplacer.</p>
- <input id="lib-q" type="search" placeholder="Rechercher un exercice ou un muscle (fessiers, dos, presse…)" value="${esc(lib.q)}" style="width:100%" aria-label="Rechercher un exercice">
+ <input id="lib-q" type="search" placeholder="Exercice ou muscle" value="${esc(lib.q)}" style="width:100%" aria-label="Rechercher un exercice">
  <div class="chips">${[['','Tout'],...Object.entries(CATS)].map(([k,l])=>`<button class="chip ${lib.cat===k?'on':''}" data-act="libCat" data-a="${k}">${l}</button>`).join('')}</div>
  <div class="lib" id="lib-grid">${libGrid()}</div>`;
 }
@@ -618,8 +611,8 @@ function mutPlan(k,fn,render=true){const P=clone(plans());fn(P[k]);saveCfg({plan
 function sourcesCard(){
  const c={};for(const k of ORDER[Math.min(7,S.cfg.days.length)]||[])for(const t of planInfo(k).x){if(ex(t.e).t==='c')continue;for(const z of zones(t.e).p)c[z]=(c[z]||0)+t.s}
  const rows=Object.entries(c).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...rows.map(r=>r[1]));
- return `<div class="card"><h3>Sur quoi repose ce programme</h3>
- <p class="note">Séries par semaine pour chaque zone avec tes ${S.cfg.days.length} jour${S.cfg.days.length>1?'s':''} de salle. Repère : une dizaine de séries par muscle et par semaine pour progresser.</p>
+ return `<details class="card"><summary><b>Sources du programme</b></summary>
+ <p class="note">Séries par semaine et par zone</p>
  <div class="hbars">${rows.map(([z,v])=>`<div class="hb"><span>${ZN[z]}</span><i style="width:${Math.round(100*v/mx)}%;background:var(--${['fessiers','moyen','quads','ischios','adducteurs','mollets'].includes(z)?'bas':['abdos','obliques','lombaires'].includes(z)?'abdos':'haut'})"></i><b>${v}</b></div>`).join('')}</div>
  <ul class="src">
  <li><b>Pas de perte de graisse localisée.</b> Six semaines d’abdominaux seuls n’ont pas réduit la graisse du ventre (Vispute et coll., <i>Journal of Strength and Conditioning Research</i>, 2011). D’où l’association musculation des grands muscles, cardio et alimentation en léger déficit.</li>
@@ -628,7 +621,7 @@ function sourcesCard(){
  <li><b>Hip thrust.</b> Il sollicite davantage le grand fessier que le squat (Contreras et coll., <i>Journal of Applied Biomechanics</i>, 2015).</li>
  <li><b>Activité physique.</b> 150 à 300 minutes d’activité modérée par semaine et du renforcement musculaire au moins 2 jours (Organisation mondiale de la santé, lignes directrices 2020).</li>
  <li><b>Protéines.</b> 1,4 à 2 g par kilo de poids de corps et par jour pour accompagner la musculation (International Society of Sports Nutrition, prise de position de 2017).</li>
- </ul></div>`;
+ </ul></details>`;
 }
 
 function infoDlg(id){
@@ -639,7 +632,7 @@ function infoDlg(id){
  <dl><dt>Matériel</dt><dd>${esc(e.m||'—')}</dd><dt>Zone</dt><dd>${esc(e.z||'—')}</dd><dt>Muscle ciblé</dt><dd>${esc(e.p||'—')}</dd><dt>Secondaires</dt><dd>${esc(e.s||'—')}</dd>${e.t==='w'&&e.st?`<dt>Départ conseillé</dt><dd>${fmt(e.st)} kg, à ajuster</dd>`:''}</dl>
  ${e.how?`<ol class="how">${e.how.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`:''}${e.tip?`<div class="tip" style="--c:var(--${esc(e.cat)})"><b>Le conseil :</b> ${esc(e.tip)}</div>`:''}
  <div><b>Au club de Romans</b> ${availTag(id)}<div class="chips" style="margin-top:8px"><button class="chip ${a==='yes'?'on':''}" data-act="avail" data-a="${esc(id)}" data-b="yes">Je l’ai vue</button><button class="chip ${a==='no'?'on':''}" data-act="avail" data-a="${esc(id)}" data-b="no">Elle n’y est pas</button><button class="chip ${!a?'on':''}" data-act="avail" data-a="${esc(id)}" data-b="">Je ne sais pas</button></div>
- ${e.alt?`<p class="note" style="margin-top:8px">Alternative si elle manque ou si elle est prise : <button class="lnk" data-act="info" data-a="${esc(e.alt)}">${esc(ex(e.alt).n)}</button>${a==='no'?' (utilisée automatiquement dans tes séances)':''}</p>`:''}</div>
+ ${e.alt?`<p class="note" style="margin-top:8px">Alternative : <button class="lnk" data-act="info" data-a="${esc(e.alt)}">${esc(ex(e.alt).n)}</button>${a==='no'?' (utilisée automatiquement dans tes séances)':''}</p>`:''}</div>
  <div><b>Mes dernières performances</b>${h.length?`<div class="list">${h.map(x=>`<div class="item"><span class="grow">${fr(x.date)}${x.note?`<br><span class="note">« ${esc(x.note)} »</span>`:''}</span><span>${setsTxt(e,x.sets)}</span></div>`).join('')}</div><button class="lnk" data-act="seeProg" data-a="${esc(id)}">Voir la courbe de progression</button>`:'<p class="note">Pas encore réalisé.</p>'}</div>`);
 }
 
@@ -698,20 +691,20 @@ function vProg(){
  const months=Array.from({length:6},(_,i)=>{const d=new Date(new Date().getFullYear(),new Date().getMonth()-(5-i),1),k=d.getFullYear()+'-'+pad(d.getMonth()+1);return{n:S.logs.filter(l=>l.date.startsWith(k)).length,l:MN[d.getMonth()].slice(0,4)}});
  const cardio=S.logs.filter(l=>l.date.startsWith(t.slice(0,7))).reduce((a,l)=>a+(l.entries||[]).filter(e=>ex(e.ex).t==='c').reduce((b,e)=>b+metric(ex(e.ex),e.sets||[]),0),0);
  const tr=used.map(id=>({id,e:ex(id),h:history(id),tr:trend(id)})),upN=tr.filter(x=>x.tr.k==='up').length;
- let exHtml='<div class="empty">Enregistre ta première séance : tes courbes apparaîtront ici, machine par machine.</div>';
+ let exHtml='<div class="empty">Pas encore de séance.</div>';
  if(progEx){const e=ex(progEx),h=history(progEx),v0=metric(e,h[0].sets),v1=metric(e,h[h.length-1].sets);
   exHtml=`<label class="f">Exercice<select id="p-ex">${used.map(id=>`<option value="${esc(id)}" ${id===progEx?'selected':''}>${esc(ex(id).n)}</option>`).join('')}</select></label>
   <div class="big"><div><b>${fmt(v1)} ${UNIT[e.t]}</b><span>dernière séance</span></div><div><b style="color:var(--${v1>=v0?'cardio':'bad'})">${sign(v1-v0)} ${UNIT[e.t]}</b><span>depuis le ${frS(h[0].date)}</span></div><div><b>${h.length}</b><span>séance${h.length>1?'s':''}</span></div></div>
-  <div class="chart" id="ch-ex" style="--c:var(--${esc(e.cat)})"></div><p class="note">${e.t==='w'?'Charge la plus lourde de chaque séance.':e.t==='c'?'Minutes par séance.':'Meilleure série de chaque séance.'}</p>`}
+  <div class="chart" id="ch-ex" style="--c:var(--${esc(e.cat)})"></div>`}
  const bs=[...S.body].sort((a,b)=>a.date<b.date?-1:1),bv=bs.filter(b=>num(b[bodyK])!=null),bm=BODY.find(b=>b[0]===bodyK);
  $('#v-progression').innerHTML=`<h1>Progression</h1>
  <div class="tiles"><div class="tile"><b>${S.logs.length}</b><span>séances réalisées</span></div><div class="tile"><b>${hm(tot)}</b><span>passées à la salle</span></div><div class="tile"><b>${st}</b><span>semaine${st>1?'s':''} d’affilée à l’objectif</span></div><div class="tile"><b>${upN}</b><span>exercice${upN>1?'s':''} en progression</span></div><div class="tile"><b>${Math.round(cardio)} min</b><span>de cardio ce mois-ci</span></div></div>
- <div class="cols eq"><div><div class="card"><h3>Régularité par semaine</h3><p class="note">Objectif : ${target()} séance${target()>1?'s':''} par semaine. En vert, les semaines réussies.</p>${bars(weeks,target())}</div></div>
- <div><div class="card"><h3>Séances par mois</h3><p class="note">Les six derniers mois.</p>${bars(months)}</div></div></div>
+ <div class="cols eq"><div><div class="card"><h3>Régularité par semaine</h3><p class="note">Objectif : ${target()} par semaine</p>${bars(weeks,target())}</div></div>
+ <div><div class="card"><h3>Séances par mois</h3>${bars(months)}</div></div></div>
  <div class="cols"><div><div class="card" id="prog-card"><h3>Charges par exercice</h3>${exHtml}</div>
- ${tr.length?`<div class="card"><h3>Où j’en suis sur chaque exercice</h3><div class="scroll"><table><thead><tr><th>Exercice</th><th>Début → dernier</th><th>Tendance</th></tr></thead><tbody>${tr.map(x=>`<tr data-act="seeProg" data-a="${esc(x.id)}"><td>${esc(x.e.n)}</td><td>${fmt(metric(x.e,x.h[0].sets))} → ${fmt(metric(x.e,x.h[x.h.length-1].sets))} ${UNIT[x.e.t]}</td><td><span class="tag c ${x.tr.k}">${x.tr.l}</span></td></tr>`).join('')}</tbody></table></div><p class="note">« Stagne » : aucune amélioration sur les trois dernières séances. Essaie une série de plus ou change d’exercice pendant quelques semaines.</p></div>`:''}</div>
+ ${tr.length?`<div class="card"><h3>Où j’en suis sur chaque exercice</h3><div class="scroll"><table><thead><tr><th>Exercice</th><th>Début → dernier</th><th>Tendance</th></tr></thead><tbody>${tr.map(x=>`<tr data-act="seeProg" data-a="${esc(x.id)}"><td>${esc(x.e.n)}</td><td>${fmt(metric(x.e,x.h[0].sets))} → ${fmt(metric(x.e,x.h[x.h.length-1].sets))} ${UNIT[x.e.t]}</td><td><span class="tag c ${x.tr.k}">${x.tr.l}</span></td></tr>`).join('')}</tbody></table></div></div>`:''}</div>
  <div><div class="card"><div class="row between"><h3>Bilan mensuel</h3><div class="row"><button class="btn ghost sm" data-act="bilanNav" data-a="-1" aria-label="Mois précédent">‹</button><button class="btn ghost sm" data-act="bilanNav" data-a="1" aria-label="Mois suivant">›</button></div></div></div>${bilan(bilanM)}
- <div class="card"><h3>Mensurations</h3><p class="note">Mesure-toi une fois par semaine, le matin à jeun. Le tour de taille, pris au niveau du nombril, est le meilleur indicateur pour le ventre.</p>
+ <div class="card"><h3>Mensurations</h3>
  <form id="b-form" class="form"><label class="f">Date<input type="date" id="b-date" value="${t}"></label>${BODY.map(([k,l,u])=>`<label class="f">${l} (${u})<input id="b-${k}" inputmode="decimal"></label>`).join('')}<button class="btn sm">Ajouter</button></form>
  <div class="chips">${BODY.map(([k,l])=>`<button class="chip ${bodyK===k?'on':''}" data-act="bodyK" data-a="${k}">${l}</button>`).join('')}</div>
  ${bv.length?`<div class="big"><div><b>${fmt(num(bv[bv.length-1][bodyK]))} ${bm[2]}</b><span>dernière mesure</span></div>${bv.length>1?`<div><b>${sign(num(bv[bv.length-1][bodyK])-num(bv[0][bodyK]))} ${bm[2]}</b><span>depuis le ${frS(bv[0].date)}</span></div>`:''}</div><div class="chart" id="ch-body" style="height:180px;--c:var(--haut)"></div>`:'<p class="note">Pas encore de mesure.</p>'}
@@ -737,11 +730,11 @@ function vProfil(){
  const c=S.cfg,a=num(c.age),n=c.days.length;
  $('#v-profil').innerHTML=`<h1>Profil</h1>
  <div class="cols eq"><div><div class="card"><h3>Moi</h3><div class="form"><label class="f">Prénom<input data-cfg="name" value="${esc(c.name)}" autocomplete="given-name"></label><label class="f">Âge<input data-cfg="age" inputmode="numeric" value="${esc(c.age)}"></label><label class="f">Taille (cm)<input data-cfg="height" inputmode="numeric" value="${esc(c.height)}"></label></div>
- <p class="note">${a?`Fréquence cardiaque maximale estimée : ${220-a} bpm. Cardio d’endurance : ${Math.round((220-a)*.6)}–${Math.round((220-a)*.7)} bpm. Fractionné : ${Math.round((220-a)*.8)}–${Math.round((220-a)*.9)} bpm.`:'Indique ton âge pour obtenir tes zones de fréquence cardiaque sur les exercices de cardio.'}</p></div>
+ <p class="note">${a?`FC max ${220-a} · endurance ${Math.round((220-a)*.6)}–${Math.round((220-a)*.7)} · fractionné ${Math.round((220-a)*.8)}–${Math.round((220-a)*.9)} bpm`:'L’âge sert à calculer tes zones de cardio.'}</p></div>
  <div class="card"><h3>Mes objectifs</h3><label class="f">Un objectif par ligne<textarea data-cfg="goals" rows="5">${esc(c.goals)}</textarea></label></div></div>
  <div><div class="card"><h3>Mes jours de salle</h3><div class="days">${[1,2,3,4,5,6,0].map(d=>`<label><input type="checkbox" data-wd="${d}" ${c.days.includes(d)?'checked':''}>${DN[d]}</label>`).join('')}</div>
- <p class="note">${n} jour${n>1?'s':''} par semaine : ${(ORDER[n]||[]).join(' → ')||'aucune séance'}. Trois jours non consécutifs sont l’idéal ; coche un quatrième jour pour activer la séance D.</p></div>
- <div class="card"><h3>Ajouter une machine</h3><p class="note">Une machine du club n’est pas dans la bibliothèque ? Ajoute-la pour l’utiliser dans tes séances.</p>
+ <p class="note">${n} jour${n>1?'s':''} par semaine : ${(ORDER[n]||[]).join(' → ')||'aucune séance'}</p></div>
+ <div class="card"><h3>Ajouter une machine</h3>
  <form id="m-form" class="form"><label class="f">Nom<input id="m-name" placeholder="Ex. : Hack squat"></label><label class="f">Muscle ciblé<input id="m-p" placeholder="Ex. : Quadriceps"></label><label class="f">Catégorie<select id="m-cat">${Object.entries(CATS).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label><label class="f">Saisie<select id="m-type"><option value="w">Charge et répétitions</option><option value="bw">Répétitions</option><option value="t">Durée en secondes</option><option value="c">Cardio en minutes</option></select></label><button class="btn sm">Ajouter</button></form>
  ${S.custom.length?`<div class="list">${S.custom.map(m=>`<div class="item"><span class="grow"><b>${esc(m.n)}</b><span class="note">${esc(CATS[m.cat]||'')}</span></span><button class="lnk bad" data-act="delCustom" data-a="${esc(m.id)}">Supprimer</button></div>`).join('')}</div>`:''}</div>
  <div class="card"><h3>Mes données</h3><p class="note" id="sync2">${esc($('#sync').textContent)}</p><div class="row"><button class="btn ghost sm" data-act="export">Copier une sauvegarde</button><button class="btn ghost sm" data-act="importShow">Restaurer une sauvegarde</button></div><div id="io"></div></div></div></div>`;
@@ -787,8 +780,8 @@ const ACT={
   review(log,true);vSuivi()},
  feel:(d,b)=>{const en=entryOf(b);en.feel=en.feel===d.a?'':d.a;saveDraft();vSuivi()},
  review:d=>{const l=S.logs.find(x=>x.id===d.a);if(l)review(l,false)},
- copyReview:async d=>{const l=S.logs.find(x=>x.id===d.a);if(!l)return;const txt=summaryText(l);let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch{}
-  $('#cp-msg').innerHTML=ok?'Copié. Colle-le dans ta discussion avec Claude : ton message se termine déjà par « fini ».':'Copie ce texte, puis colle-le dans ta discussion avec Claude :<textarea readonly rows="6">'+esc(txt)+'</textarea>'},
+ copyReview:async(d,b)=>{const l=S.logs.find(x=>x.id===d.a);if(!l)return;const txt=summaryText(l),box=b.closest('.card').querySelector('.cp-msg');let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch{}
+  if(box)box.innerHTML=ok?'Copié : colle-le dans ta discussion avec Claude.':'Copie ce texte pour Claude :<textarea readonly rows="6">'+esc(txt)+'</textarea>'},
  close:()=>closeDlg(),
  closeGo:d=>{closeDlg();go(d.a)},
  info:d=>infoDlg(d.a),
